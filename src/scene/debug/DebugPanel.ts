@@ -15,6 +15,8 @@ export class DebugPanel {
   constructor(manager: SceneManager, scroll: ScrollController) {
     // Lets the panel scroll on its own when it is taller than the window.
     this.gui.domElement.setAttribute('data-lenis-prevent', '')
+    // Clear of the Skip button.
+    this.gui.domElement.style.top = '72px'
     this.addScrollFolder(scroll)
     this.addCameraFolder(manager)
     this.addScreensFolder(manager)

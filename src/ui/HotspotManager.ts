@@ -3,6 +3,7 @@ import type { AppEvents } from '../core/events'
 import type { HotspotId } from '../core/hotspots'
 import { HOTSPOT_CONTENT } from '../data/hotspots'
 import type { LangCode } from '../data/hotspots'
+import { element } from './dom'
 
 /** Preferred length of the line between object and card, and the shortest that reads. */
 const LEADER = 48
@@ -18,13 +19,6 @@ interface Card {
   height: number
   visible: boolean
   last: AppEvents['hotspot:project'] | null
-}
-
-function element(tag: string, className: string, text?: string): HTMLElement {
-  const node = document.createElement(tag)
-  node.className = className
-  if (text !== undefined) node.textContent = text
-  return node
 }
 
 function currentLang(): LangCode {

@@ -4,6 +4,9 @@ import Lenis from 'lenis'
 import type { EventBus } from './EventBus'
 
 gsap.registerPlugin(ScrollTrigger)
+// Resizes are handled below. ScrollTrigger's own handler would wake the ticker in the
+// middle of a pause.
+ScrollTrigger.config({ autoRefreshEvents: 'DOMContentLoaded,load' })
 
 /**
  * Turns page scroll into `scroll:progress`. GSAP's ticker drives Lenis, and Lenis
@@ -17,6 +20,7 @@ export class ScrollController {
   private readonly trigger: ScrollTrigger
   private trackHeight: number
   private lastProgress = -1
+  private paused = false
 
   constructor(track: HTMLElement, bus: EventBus) {
     this.bus = bus
@@ -47,6 +51,29 @@ export class ScrollController {
   scrollTo(progress: number, immediate = false): void {
     const { start, end } = this.trigger
     this.lenis.scrollTo(start + (end - start) * progress, { immediate, force: true })
+  }
+
+  /** Locks the page and stops the shared clock, so nothing here asks for frames. */
+  pause(): void {
+    if (this.paused) return
+    this.paused = true
+    window.removeEventListener('resize', this.handleResize)
+    this.lenis.stop()
+    gsap.ticker.remove(this.tick)
+    gsap.ticker.sleep()
+  }
+
+  /** Unlocks the page at `progress`, measured afresh in case the window changed. */
+  resume(progress: number): void {
+    if (!this.paused) return
+    this.paused = false
+    gsap.ticker.add(this.tick)
+    this.lenis.start()
+    window.addEventListener('resize', this.handleResize)
+    this.trackHeight = this.track.offsetHeight
+    this.lenis.resize()
+    ScrollTrigger.refresh()
+    this.scrollTo(progress, true)
   }
 
   dispose(): void {

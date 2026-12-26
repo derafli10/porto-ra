@@ -5,6 +5,10 @@ export interface ScreenFrame {
   /** Milliseconds on the performance clock. */
   time: number
   reducedMotion: boolean
+  /** Scroll progress, 0 to 1. */
+  progress: number
+  /** Viewport width over height. */
+  aspect: number
 }
 
 export interface ScreenOptions {
@@ -96,9 +100,8 @@ export abstract class CanvasScreen {
     this.stale = true
   }
 
-  protected font(size: number, weight: 400 | 600 = 400): string {
-    return `${weight} ${size}px ${this.fontMono}`
-  }
+  protected readonly font = (size: number, weight: 400 | 600 = 400): string =>
+    `${weight} ${size}px ${this.fontMono}`
 
   protected abstract shouldDraw(frame: ScreenFrame): boolean
   protected abstract draw(frame: ScreenFrame): void

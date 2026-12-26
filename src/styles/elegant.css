@@ -1,0 +1,14 @@
+/* PRD 03, section 2. */
+[data-theme='elegant'] {
+  color-scheme: light;
+  --bg-primary: #faf8f3;
+  --bg-surface: #ffffff;
+  --accent-primary: #c9a24b;
+  --text-primary: #1a1a1a;
+  --text-secondary: #5b564a;
+  --border-color: rgb(201 162 75 / 45%);
+  --font-display: var(--font-serif);
+  --font-body: var(--font-sans);
+  --display-weight: 400;
+  --radius: 8px;
+}

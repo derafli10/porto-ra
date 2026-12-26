@@ -12,4 +12,6 @@ export interface AppEvents {
   /** Where a 3D anchor lands on screen, in CSS pixels from the top left. */
   'hotspot:project': { id: HotspotId; x: number; y: number; visible: boolean }
   'portfolio:skip-to-elegant': undefined
+  /** Leave the profile for wherever the visitor was in the 3D scene. */
+  'portfolio:return-to-scene': undefined
 }

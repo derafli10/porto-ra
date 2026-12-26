@@ -1,11 +1,13 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three'
 import { CanvasScreen } from './CanvasScreen'
 import type { ScreenFrame } from './CanvasScreen'
+import { drawConsole, drawFaults, drawTear, hackStep } from './HackSequence'
+import type { HackStep } from './HackSequence'
 
 const WIDTH = 1920
 const HEIGHT = 1080
 
-/** Crimson is left out on purpose: S4 owns it. */
+/** Crimson is left out on purpose: HackSequence owns it. */
 const COLOR = {
   desktop: '#0F1113',
   trace: '#1A1E21',
@@ -55,6 +57,10 @@ const POINTER_LEG_MS = 7000
 const POINTER_MOVE_MS = 1400
 const POINTER_SIZE = 40
 
+/** Large changes stay under 3 a second however fast the visitor scrubs. */
+const MAJOR_CHANGE_MS = 350
+const CONSOLE_LINE_MS = 33
+
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>
 type Ctx = CanvasRenderingContext2D
 
@@ -71,6 +77,9 @@ export class DesktopCanvas extends CanvasScreen {
   private readonly pointer: Mesh<PlaneGeometry, MeshBasicMaterial>
   private readonly unit: number
   private lastSecond = -1
+  private shown: HackStep = { phase: 'none', index: 0 }
+  private shownAt = -Infinity
+  private shownAspect = 0
 
   constructor(mesh: Mesh, scale: number, anisotropy: number) {
     super(mesh, { width: WIDTH, height: HEIGHT, scale, anisotropy })
@@ -90,7 +99,9 @@ export class DesktopCanvas extends CanvasScreen {
 
   override update(frame: ScreenFrame): void {
     super.update(frame)
-    if (!this.disposed) this.movePointer(frame)
+    if (this.disposed) return
+    this.pointer.visible = this.shown.phase === 'none'
+    if (this.pointer.visible) this.movePointer(frame)
   }
 
   override dispose(): void {
@@ -109,11 +120,31 @@ export class DesktopCanvas extends CanvasScreen {
     this.drawBase()
   }
 
-  protected shouldDraw(): boolean {
-    return Math.floor(Date.now() / 1000) !== this.lastSecond
+  protected shouldDraw({ time, progress, aspect, reducedMotion }: ScreenFrame): boolean {
+    const { phase, index } = hackStep(progress, reducedMotion)
+    if (phase === this.shown.phase && index === this.shown.index) {
+      if (phase === 'console') return aspect !== this.shownAspect
+      return phase === 'none' && Math.floor(Date.now() / 1000) !== this.lastSecond
+    }
+    const typing = phase === 'console' && this.shown.phase === 'console'
+    return time - this.shownAt >= (typing ? CONSOLE_LINE_MS : MAJOR_CHANGE_MS)
   }
 
-  protected draw({ reducedMotion }: ScreenFrame): void {
+  protected draw({ time, progress, aspect, reducedMotion }: ScreenFrame): void {
+    const step = hackStep(progress, reducedMotion)
+    if (step.phase !== this.shown.phase || step.index !== this.shown.index) this.shownAt = time
+    this.shown = step
+    this.shownAspect = aspect
+    if (step.phase === 'console') {
+      drawConsole(this.ctx, step.index, aspect, this.font)
+      return
+    }
+    this.drawDesktop(reducedMotion)
+    if (step.phase === 'tear') drawTear(this.ctx, step.index, this.scale, this.font)
+    if (step.phase === 'faults') drawFaults(this.ctx, step.index, this.font)
+  }
+
+  private drawDesktop(reducedMotion: boolean): void {
     this.lastSecond = Math.floor(Date.now() / 1000)
     this.ctx.drawImage(this.base, 0, 0, WIDTH, HEIGHT)
     this.drawClock()

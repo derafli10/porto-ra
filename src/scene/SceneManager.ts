@@ -44,6 +44,7 @@ export class SceneManager {
   private progress = 0
   private reducedMotion = false
   private freeCamera = false
+  private resizePending = false
   private frameId = 0
   private started = false
   private disposed = false
@@ -84,7 +85,7 @@ export class SceneManager {
       this.scene.getObjectByName(MESH.monitorScreen),
       this.rig.pivot.position.z,
     )
-    this.live = new LiveProps(this.scene, renderer)
+    this.live = new LiveProps(this.scene, renderer, this.lights)
     this.hotspots = new HotspotProjector(this.scene, bus)
 
     this.unsubscribers = [
@@ -179,13 +180,14 @@ export class SceneManager {
   private render(time = performance.now()): void {
     const { camera } = this.rig
     this.scene.updateMatrixWorld()
-    this.live.update(time, camera, this.reducedMotion)
+    this.live.update(time, camera, this.reducedMotion, this.progress)
     this.hotspots.update(camera, this.size.x, this.size.y, this.progress)
     this.renderer.render(this.scene, camera)
   }
 
   private readonly tick = (time: number): void => {
     this.frameId = requestAnimationFrame(this.tick)
+    if (this.resizePending) this.handleResize()
     this.render(time)
   }
 
@@ -203,6 +205,9 @@ export class SceneManager {
   }
 
   private readonly handleResize = (): void => {
+    // Resizing redraws. Behind the profile that is wasted GPU work, so wait.
+    this.resizePending = this.pauseReasons.has('profile')
+    if (this.resizePending) return
     const { renderer } = this
     const width = Math.max(1, renderer.domElement.clientWidth)
     const height = Math.max(1, renderer.domElement.clientHeight)

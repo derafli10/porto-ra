@@ -1,0 +1,15 @@
+/* PRD 03, section 2. */
+[data-theme='evil'] {
+  color-scheme: dark;
+  --bg-primary: #0a0a0a;
+  --bg-surface: #140000;
+  --accent-primary: #ff1e2d;
+  --accent-strong: #b3001b;
+  --text-primary: #f2e9e9;
+  --text-secondary: #a08a8a;
+  --border-color: rgb(255 30 45 / 35%);
+  --font-display: var(--font-mono);
+  --font-body: var(--font-mono);
+  --display-weight: 600;
+  --radius: 0;
+}

@@ -118,3 +118,32 @@
     transition: none;
   }
 }
+
+.skip {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: var(--z-hud);
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 0;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.skip[hidden] {
+  display: none;
+}
+
+.skip:hover {
+  border-color: var(--color-signal);
+}
+
+.skip:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}

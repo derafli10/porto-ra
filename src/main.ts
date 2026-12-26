@@ -2,60 +2,104 @@ import 'lenis/dist/lenis.css'
 import './styles/fonts.css'
 import './styles/base.css'
 import './styles/hud.css'
-import { AppStateMachine } from './core/AppStateMachine'
+import './styles/evil.css'
+import './styles/elegant.css'
+import './styles/overlay.css'
+import { AppStateMachine, isProfileState } from './core/AppStateMachine'
 import { EventBus } from './core/EventBus'
 import { watchMotionPreference } from './core/motionPreference'
-import { ScrollController } from './core/ScrollController'
-import { syncStateToProgress } from './core/scrollStates'
-import { SceneManager } from './scene/SceneManager'
+import { ProfileHandoff } from './core/ProfileHandoff'
 import { HotspotManager } from './ui/HotspotManager'
+import { ProfileOverlay } from './ui/ProfileOverlay'
+import { SkipButton } from './ui/SkipButton'
+
+/** Everything heavy: three.js, GSAP and Lenis. Skip works before this arrives. */
+const loadSceneModules = () =>
+  Promise.all([import('./scene/SceneManager'), import('./core/ScrollController')])
 
 function bootstrap(): () => void {
   const container = document.querySelector<HTMLElement>('#app')
   const track = document.querySelector<HTMLElement>('#scroll-track')
-  if (!container || !track) throw new Error('Missing #app or #scroll-track in index.html')
+  const skipButton = document.querySelector<HTMLButtonElement>('#skip')
+  if (!container || !track || !skipButton) {
+    throw new Error('Missing #app, #scroll-track or #skip in index.html')
+  }
 
   const bus = new EventBus()
   const machine = new AppStateMachine(bus)
-  const cleanups: Array<() => void> = []
+  const handoff = new ProfileHandoff(bus, machine)
+  const skip = new SkipButton(skipButton, bus)
+  const overlay = new ProfileOverlay(document.body, [container, skipButton], skipButton, bus)
+  const stopWatchingMotion = watchMotionPreference(bus)
+  const cleanups: Array<() => void> = [
+    () => bus.dispose(),
+    () => machine.dispose(),
+    () => handoff.dispose(),
+    () => skip.dispose(),
+    () => overlay.dispose(),
+    stopWatchingMotion,
+  ]
   let disposed = false
+  let sceneStarted = false
 
-  bus.on('scene:ready', () => machine.transition('INTRO'))
-  bus.on('scroll:progress', ({ progress }) => syncStateToProgress(machine, progress))
+  bus.on('scene:ready', () => {
+    if (machine.current === 'LOADING') machine.transition('INTRO')
+  })
   bus.on('scene:unavailable', ({ reason }) => {
     console.warn(`[main] 3D scene unavailable, falling back to the 2D profile: ${reason}`)
     machine.transition('PROFILE_ELEGANT')
   })
 
-  const scene = SceneManager.create(container, bus)
-  if (scene) {
+  const startScene = async (): Promise<void> => {
+    let modules: Awaited<ReturnType<typeof loadSceneModules>>
+    try {
+      modules = await loadSceneModules()
+    } catch (error) {
+      if (!disposed) {
+        bus.emit('scene:unavailable', {
+          reason: error instanceof Error ? error.message : String(error),
+        })
+      }
+      return
+    }
+    // A visitor who skipped first gets no WebGL work until they ask for the scene.
+    if (disposed || sceneStarted || isProfileState(machine.current)) return
+    sceneStarted = true
+
+    const [{ SceneManager }, { ScrollController }] = modules
+    const scene = SceneManager.create(container, bus)
+    if (!scene) return
     cleanups.push(() => scene.dispose())
     const hotspots = new HotspotManager(container, bus)
     cleanups.push(() => hotspots.dispose())
+    // Announced once at startup, before the scene existed to hear it.
     cleanups.push(watchMotionPreference(bus))
     scene.start()
     // After start(), so a reload partway down the page syncs from INTRO.
     const scroll = new ScrollController(track, bus)
     cleanups.push(() => scroll.dispose())
+    handoff.attach(scroll)
 
     // The DEV guard lets the bundler drop the panel and lil-gui from production.
     if (
       import.meta.env.DEV &&
       new URLSearchParams(window.location.search).get('debug') === 'true'
     ) {
-      void import('./scene/debug/DebugPanel').then(({ DebugPanel }) => {
-        if (disposed) return
-        const panel = new DebugPanel(scene, scroll)
-        cleanups.push(() => panel.dispose())
-      })
+      const { DebugPanel } = await import('./scene/debug/DebugPanel')
+      if (disposed) return
+      const panel = new DebugPanel(scene, scroll)
+      cleanups.push(() => panel.dispose())
     }
   }
+
+  bus.on('portfolio:return-to-scene', () => {
+    if (!sceneStarted) void startScene()
+  })
+  void startScene()
 
   return () => {
     disposed = true
     for (const cleanup of cleanups.reverse()) cleanup()
-    machine.dispose()
-    bus.dispose()
   }
 }
 

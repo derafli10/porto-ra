@@ -1,0 +1,111 @@
+.profile {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-profile);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.6;
+}
+
+.profile[hidden],
+.wipe[hidden] {
+  display: none;
+}
+
+.profile__header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px clamp(20px, 5vw, 64px);
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
+}
+
+.profile__brand {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.profile__back {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.profile__back:hover {
+  border-color: var(--accent-primary);
+}
+
+.profile__back:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.profile__main {
+  max-width: 1120px;
+  padding: clamp(56px, 12vh, 128px) clamp(20px, 5vw, 64px) 96px;
+}
+
+.profile__hero {
+  margin-bottom: clamp(56px, 12vh, 128px);
+}
+
+.profile__name {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 6vw, 4.5rem);
+  font-weight: var(--display-weight);
+  line-height: 1.1;
+}
+
+/* Focused by script when the page opens; it is not a control. */
+.profile__name:focus {
+  outline: none;
+}
+
+.profile__role {
+  margin: 0;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+}
+
+.profile__study {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+}
+
+.profile__section {
+  min-height: 40vh;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-color);
+  scroll-margin-top: 80px;
+}
+
+.profile__section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 3vw, 2rem);
+  font-weight: var(--display-weight);
+  line-height: 1.25;
+}
+
+.wipe {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-preloader);
+  border-block: 2px solid var(--accent-primary);
+  background: var(--bg-primary);
+  pointer-events: none;
+}
