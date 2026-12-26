@@ -1,4 +1,6 @@
 :root {
+  color-scheme: dark;
+
   --color-stage: #0e0f11;
 
   /* Layer order from PRD 00, section 3. */
@@ -7,6 +9,9 @@
   --z-profile: 20;
   --z-modal: 30;
   --z-preloader: 40;
+
+  /* Scroll distance for the camera path, from PRD 01. */
+  --scroll-track-height: 800vh;
 }
 
 *,
@@ -18,6 +23,11 @@
 body {
   margin: 0;
   background: var(--color-stage);
+}
+
+/* Hidden until the 3D scene runs, so the 2D fallback has no empty scroll. */
+.scroll-track:not([hidden]) {
+  height: var(--scroll-track-height);
 }
 
 .scene-canvas {

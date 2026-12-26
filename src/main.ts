@@ -1,11 +1,16 @@
+import 'lenis/dist/lenis.css'
 import './styles/base.css'
 import { AppStateMachine } from './core/AppStateMachine'
 import { EventBus } from './core/EventBus'
+import { watchMotionPreference } from './core/motionPreference'
+import { ScrollController } from './core/ScrollController'
+import { syncStateToProgress } from './core/scrollStates'
 import { SceneManager } from './scene/SceneManager'
 
 function bootstrap(): () => void {
   const container = document.querySelector<HTMLElement>('#app')
-  if (!container) throw new Error('Missing #app container in index.html')
+  const track = document.querySelector<HTMLElement>('#scroll-track')
+  if (!container || !track) throw new Error('Missing #app or #scroll-track in index.html')
 
   const bus = new EventBus()
   const machine = new AppStateMachine(bus)
@@ -13,6 +18,7 @@ function bootstrap(): () => void {
   let disposed = false
 
   bus.on('scene:ready', () => machine.transition('INTRO'))
+  bus.on('scroll:progress', ({ progress }) => syncStateToProgress(machine, progress))
   bus.on('scene:unavailable', ({ reason }) => {
     console.warn(`[main] 3D scene unavailable, falling back to the 2D profile: ${reason}`)
     machine.transition('PROFILE_ELEGANT')
@@ -21,7 +27,11 @@ function bootstrap(): () => void {
   const scene = SceneManager.create(container, bus)
   if (scene) {
     cleanups.push(() => scene.dispose())
+    cleanups.push(watchMotionPreference(bus))
     scene.start()
+    // After start(), so a reload partway down the page syncs from INTRO.
+    const scroll = new ScrollController(track, bus)
+    cleanups.push(() => scroll.dispose())
 
     // The DEV guard lets the bundler drop the panel and lil-gui from production.
     if (
@@ -30,7 +40,7 @@ function bootstrap(): () => void {
     ) {
       void import('./scene/debug/DebugPanel').then(({ DebugPanel }) => {
         if (disposed) return
-        const panel = new DebugPanel(scene)
+        const panel = new DebugPanel(scene, scroll)
         cleanups.push(() => panel.dispose())
       })
     }

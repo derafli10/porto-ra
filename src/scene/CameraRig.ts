@@ -9,9 +9,6 @@ export interface CameraPose {
   fov: number
 }
 
-/** PRD 01 `K1_DESK`: the seated view. */
-export const SEATED_POSE: Readonly<CameraPose> = { yaw: 0, dollyZ: 0.25, fov: 50 }
-
 const CHAIR_PIVOT = [0, 1.25, 0] as const
 
 /** Pivot at the chair controls yaw; the child camera only dollies along its own Z. */
@@ -19,12 +16,11 @@ export class CameraRig {
   readonly pivot = new Group()
   readonly camera: PerspectiveCamera
 
-  constructor(pose: Readonly<CameraPose> = SEATED_POSE) {
+  constructor() {
     this.pivot.name = 'CAMERA_PIVOT'
     this.pivot.position.set(...CHAIR_PIVOT)
-    this.camera = new PerspectiveCamera(pose.fov, 1, 0.05, 20)
+    this.camera = new PerspectiveCamera(50, 1, 0.05, 20)
     this.pivot.add(this.camera)
-    this.setPose(pose)
   }
 
   get pose(): CameraPose {

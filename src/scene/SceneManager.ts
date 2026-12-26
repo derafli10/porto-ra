@@ -3,13 +3,17 @@ import {
   Color,
   Scene,
   SRGBColorSpace,
+  Vector2,
   WebGLRenderer,
 } from 'three'
 import { isProfileState } from '../core/AppStateMachine'
 import type { EventBus } from '../core/EventBus'
+import { samplePose } from './cameraKeyframes'
 import { CameraRig } from './CameraRig'
-import { validateSceneContracts } from './contracts'
+import { MESH, validateSceneContracts } from './contracts'
 import { disposeObject } from './dispose'
+import { measureScreen } from './frustumHandoff'
+import type { ScreenTarget } from './frustumHandoff'
 import { createGreybox } from './greybox'
 import { createLightRig } from './lighting'
 import type { LightRig } from './lighting'
@@ -28,8 +32,14 @@ export class SceneManager {
   readonly renderer: WebGLRenderer
 
   private readonly bus: EventBus
-  private readonly unsubscribe: () => void
+  private readonly unsubscribers: ReadonlyArray<() => void>
+  private readonly screen: ScreenTarget
+  private readonly resizeObserver: ResizeObserver
   private readonly pauseReasons = new Set<PauseReason>()
+  private readonly size = new Vector2()
+  private progress = 0
+  private reducedMotion = false
+  private freeCamera = false
   private frameId = 0
   private started = false
   private disposed = false
@@ -66,11 +76,26 @@ export class SceneManager {
     this.scene.fog = this.lights.fog
     this.scene.add(this.rig.pivot, this.lights.group, createGreybox())
     validateSceneContracts(this.scene)
+    this.screen = measureScreen(
+      this.scene.getObjectByName(MESH.monitorScreen),
+      this.rig.pivot.position.z,
+    )
 
-    this.unsubscribe = bus.on('state:change', ({ to }) => {
-      this.setPaused('profile', isProfileState(to))
-    })
+    this.unsubscribers = [
+      bus.on('state:change', ({ to }) => this.setPaused('profile', isProfileState(to))),
+      bus.on('scroll:progress', ({ progress }) => {
+        this.progress = progress
+        this.followScroll()
+      }),
+      bus.on('motion:change', ({ reduced }) => {
+        this.reducedMotion = reduced
+        this.followScroll()
+      }),
+    ]
     document.addEventListener('visibilitychange', this.handleVisibility)
+    // The observer catches the page scrollbar; the event catches a change of display.
+    this.resizeObserver = new ResizeObserver(this.handleResize)
+    this.resizeObserver.observe(canvas)
     window.addEventListener('resize', this.handleResize)
     canvas.addEventListener('webglcontextlost', this.handleContextLost)
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored)
@@ -81,6 +106,12 @@ export class SceneManager {
 
   get isRunning(): boolean {
     return this.frameId !== 0
+  }
+
+  /** Detaches the camera from scroll so the debug panel can place it by hand. */
+  setFreeCamera(free: boolean): void {
+    this.freeCamera = free
+    this.followScroll()
   }
 
   start(): void {
@@ -96,8 +127,9 @@ export class SceneManager {
     this.disposed = true
     this.updateLoop()
 
-    this.unsubscribe()
+    for (const unsubscribe of this.unsubscribers) unsubscribe()
     document.removeEventListener('visibilitychange', this.handleVisibility)
+    this.resizeObserver.disconnect()
     window.removeEventListener('resize', this.handleResize)
     const canvas = this.renderer.domElement
     canvas.removeEventListener('webglcontextlost', this.handleContextLost)
@@ -109,6 +141,12 @@ export class SceneManager {
     // Browsers cap live contexts, so release this one now instead of at GC.
     this.renderer.forceContextLoss()
     canvas.remove()
+  }
+
+  private followScroll(): void {
+    if (this.freeCamera) return
+    const { rig } = this
+    rig.setPose(samplePose(this.progress, rig.camera.aspect, this.screen, this.reducedMotion))
   }
 
   private setPaused(reason: PauseReason, paused: boolean): void {
@@ -150,14 +188,25 @@ export class SceneManager {
   }
 
   private readonly handleResize = (): void => {
-    const width = Math.max(1, window.innerWidth)
-    const height = Math.max(1, window.innerHeight)
+    const { renderer } = this
+    const width = Math.max(1, renderer.domElement.clientWidth)
+    const height = Math.max(1, renderer.domElement.clientHeight)
     const isMobile = window.matchMedia('(pointer: coarse)').matches
     const maxDpr = isMobile ? MAX_DPR_MOBILE : MAX_DPR_DESKTOP
+    const pixelRatio = Math.min(window.devicePixelRatio, maxDpr)
 
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr))
-    this.renderer.setSize(width, height, false)
+    renderer.getSize(this.size)
+    if (
+      this.size.x === width &&
+      this.size.y === height &&
+      renderer.getPixelRatio() === pixelRatio
+    ) {
+      return
+    }
+    renderer.setPixelRatio(pixelRatio)
+    renderer.setSize(width, height, false)
     this.rig.setAspect(width / height)
+    this.followScroll()
     // Resizing clears the canvas; redraw now so it never flashes empty.
     if (this.started) this.render()
   }
