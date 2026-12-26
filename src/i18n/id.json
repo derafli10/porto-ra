@@ -75,8 +75,5 @@
   "s4.override": "boot: override debug diterima",
   "s4.operator": "operator: Rafliza Ardiansa",
   "s4.loading": "memuat profil",
-  "load.scene": "Memuat ruang kerja 3D",
-  "footer.models": "Model 3D, dimodifikasi untuk situs ini:",
-  "footer.by": "oleh {author}",
-  "footer.fonts": "Font: JetBrains Mono, Playfair Display, dan Inter, dengan SIL Open Font License 1.1."
+  "load.scene": "Memuat ruang kerja 3D"
 }

@@ -3,8 +3,7 @@
 ## 3D models
 
 The room in `public/models` is built by `scripts/blender_assemble_scene.py` and `scripts/blender_set_dressing.py`. Most of it is
-original work. These parts are not, and were changed as noted. The profile footer shows the
-CC BY credits, from `src/data/credits.ts`.
+original work. These parts are not, and were changed as noted.
 
 - **Ultrawide Monitor** by [dylanheyes](https://sketchfab.com/dylanheyes), [source](https://sketchfab.com/3d-models/ultrawide-monitor-f84d24b6df3648d884fd9be9c8007dd4), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Reshaped to 16:9, screen picture and rear parts removed, recoloured, simplified.
 - **Computer mouse A4Tech bloody V7** by [Prokyovec](https://sketchfab.com/fipro333), [source](https://sketchfab.com/3d-models/computer-mouse-a4tech-bloody-v7-69e3f3ec5cc44b14afaa85c53db09c1f), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Logo removed, recoloured, simplified.

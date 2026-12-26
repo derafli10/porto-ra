@@ -75,8 +75,5 @@
   "s4.override": "boot: debug override accepted",
   "s4.operator": "operator: Rafliza Ardiansa",
   "s4.loading": "loading profile",
-  "load.scene": "Loading 3D workspace",
-  "footer.models": "3D models, modified for this site:",
-  "footer.by": "by {author}",
-  "footer.fonts": "Fonts: JetBrains Mono, Playfair Display and Inter, under the SIL Open Font License 1.1."
+  "load.scene": "Loading 3D workspace"
 }
