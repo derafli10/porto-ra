@@ -22,12 +22,13 @@ in `src/i18n`.
 
 ## 3D models
 
-The three files in `public/models` are baked from `blender/workspace_wip.blend`. If one is
-missing, its part of the room falls back to the greybox.
+The four files in `public/models` are baked from `blender/workspace_wip.blend`. If one is
+missing, its part of the room falls back to the greybox, or for `room-dressing.glb` stays bare.
 
 ```sh
-npm run models                    # bake and export all three, about two minutes
-npm run models -- stm32 --draft   # one of stm32, rack, desk, with quick grainy shadows
+npm run models                    # bake and export all four, about two minutes
+npm run models -- stm32           # one of stm32, rack, desk, dressing
+npm run models -- --draft --out=folder   # quick grainy shadows, away from the site's files
 ```
 
 The `.blend` file is only read, so changes made in Blender are exported too. Set `BLENDER` to
@@ -42,12 +43,19 @@ Git does not store the `.blend` file or `blender/raw_assets`. With those assets 
 
 ```sh
 python scripts/fetch_polyhaven_assets.py
-blender --background --factory-startup --python scripts/blender_assemble_scene.py -- --previews
+blender --background --factory-startup --python scripts/blender_assemble_scene.py
+blender --background --factory-startup --python scripts/blender_set_dressing.py -- --previews
 blender --background blender/workspace_wip.blend --python scripts/blender_audit_prep.py
 ```
 
-This starts from nothing and overwrites `blender/workspace_wip.blend`, so save hand edits
-under another name. It also writes `public/env/workspace.hdr`, which metal reflects.
+The first Blender step starts from nothing and overwrites `blender/workspace_wip.blend`, so
+save hand edits under another name. It also writes `public/env/workspace.hdr`, which metal
+reflects.
+
+The second adds the door, wall panel, shelves, cables and small props. It replaces only what
+it made itself, so it can run again after hand edits. It refuses to save if something new
+cuts into the scene, floats, or covers the monitor, rack, STM32 unit or window anywhere along
+the scroll. The camera path in it is a copy of `src/scene/cameraKeyframes.ts`: change both.
 
 ### By hand
 

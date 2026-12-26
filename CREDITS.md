@@ -2,13 +2,14 @@
 
 ## 3D models
 
-The room in `public/models` is built by `scripts/blender_assemble_scene.py`. Most of it is
+The room in `public/models` is built by `scripts/blender_assemble_scene.py` and `scripts/blender_set_dressing.py`. Most of it is
 original work. These parts are not, and were changed as noted. The profile footer shows the
 CC BY credits, from `src/data/credits.ts`.
 
 - **Ultrawide Monitor** by [dylanheyes](https://sketchfab.com/dylanheyes), [source](https://sketchfab.com/3d-models/ultrawide-monitor-f84d24b6df3648d884fd9be9c8007dd4), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Reshaped to 16:9, screen picture and rear parts removed, recoloured, simplified.
 - **Computer mouse A4Tech bloody V7** by [Prokyovec](https://sketchfab.com/fipro333), [source](https://sketchfab.com/3d-models/computer-mouse-a4tech-bloody-v7-69e3f3ec5cc44b14afaa85c53db09c1f), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Logo removed, recoloured, simplified.
 - **Server V2 +console** by [FlevasGR](https://sketchfab.com/FlevasGR), [source](https://sketchfab.com/3d-models/server-v2-console-f24594ece9634cec9c1210c041838371), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the cabinet is used: console and logo removed, darkened, all fronts replaced by new ones.
+- Books, small box and plant on the wall shelves from [Poly Haven](https://polyhaven.com), CC0: `book_encyclopedia_set_01`, `CheeseBox_01` and `potted_plant_04`. Recoloured, simplified.
 - Lamp, reflections, wood, plaster and fabric from [Poly Haven](https://polyhaven.com), CC0: `desk_lamp_arm_01`, `monochrome_studio_02`, `smoked_walnut_veneer`, `plastered_wall_04` and `poly_wool_herringbone`.
 
 ## Fonts

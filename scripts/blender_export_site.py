@@ -1,4 +1,4 @@
-"""Bakes blender/workspace_wip.blend and exports one of the site's three models.
+"""Bakes blender/workspace_wip.blend and exports one of the site's models.
 
 Run through `npm run models`, which starts Blender 5.3 once per model and passes the
 settings as JSON. The .blend file is only read, so hand edits in it are exported too.
@@ -18,7 +18,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.append(str(Path(__file__).resolve().parent / "blender"))
-from kit import CONFIG, export, principled, select  # noqa: E402
+from kit import CONFIG, export, get_material, principled, select  # noqa: E402
 
 SAMPLES = 8 if CONFIG.get("draft") else 128
 STATIC, DYNAMIC, SCREENS = "STATIC_BAKED", "DYNAMIC_PBR", "SCREENS"
@@ -35,7 +35,12 @@ MODELS = {
     ),
     "rack": (("rack", 1024, 0.16, 0.45, 1.25, 0.6, ("SERVER_RACK",)),),
     "stm32": (("stm32", 1024, 0.04, 0.4, 1.5, 0.5, ("STM32_MONITOR",)),),
+    # What blender_set_dressing.py fixed to the room. Its parts are found by their tag.
+    "dressing": (("lightmap_dressing", 2048, 0.2, 0.35, 1.2, 0.7, None),),
 }
+TAG = "set_dressing"
+# Models whose parts become one object, because nothing on the site looks for them by name.
+JOINED = {"dressing": "ROOM_DRESSING"}
 # These stay separate, because the site looks for them by name.
 NAMED = ("MONITOR_SCREEN", "HEALTH_OLED_SCREEN", "BACK_WALL_WINDOW", "SERVER_LED_")
 
@@ -43,14 +48,25 @@ NAMED = ("MONITOR_SCREEN", "HEALTH_OLED_SCREEN", "BACK_WALL_WINDOW", "SERVER_LED
 LIMITS = {"MONITOR": 9_000, "MOUSE": 4_000, "DESK_LAMP": 2_400, "DESK_LAMP_ARM": 6_000}
 # Share of the image, for the same area. The camera sits closest to the desk top. A second
 # number is for the sides of a part, after its visible face is split off.
-FACES = {"MAIN_DESK": Vector((0, 0, 1)), "HARDWARE_BENCH": Vector((0, 0, 1)), "SERVER_RACK": Vector((1, 0, 0))}
+FACES = {"MAIN_DESK": Vector((0, 0, 1)), "HARDWARE_BENCH": Vector((0, 0, 1)), "SERVER_RACK": Vector((1, 0, 0)),
+         "SLAT_PANEL": Vector((0, -1, 0))}
 DENSITY = {
     "MAIN_DESK": (2.0, 1.5), "HARDWARE_BENCH": (0.9, 0.4), "SERVER_RACK": (1.0, 0.2), "MAIN_DESK_METAL": 0.4,
     "HARDWARE_BENCH_METAL": 0.35, "INSTRUMENT_SHELF": 1.1, "KEYBOARD": 2.2, "MUG": 2.0, "MOUSE": 2.0,
     "DESK_MAT": 1.7, "MONITOR": 0.8, "DESK_LAMP": 0.9, "DESK_LAMP_ARM": 0.6, "CHAIR": 0.5, "CHAIR_METAL": 0.4,
     "ROOM_WALL_NORTH": 1.3, "ROOM_CEILING": 0.45, "ROOM_FLOOR": 0.7,
     "WINDOW_FRAME": 0.4, "TROPHY_SHELF": 0.7,
+    # 1.0 is about 600 pixels per metre here.
+    "SLAT_PANEL": (1.0, 0.3), "FRAME_MCU_ART": 1.35, "FRAME_RACK_ART": 1.35, "SHELF_BOOKS": 0.85, "DOOR": 0.55,
+    "DOOR_METAL": 0.9, "WALL_SHELVES": 0.6, "WALL_SHELVES_METAL": 0.4, "SKIRTING": 0.2, "PARTS_BOX": 0.7,
+    "PLANT_LEAVES": 0.8, "PLANT_SOIL": 0.6, "PLANT_POT": 0.6, "CONDUIT": 0.4, "CONDUIT_METAL": 0.5,
+    "RACK_CABLES": 0.3, "POWER_STRIP": 0.4,
 }
+# The same for a material wherever it is used: the felt shows only between the slats.
+MATERIAL_DENSITY = {"felt": 0.12}
+# Sheet metal without thickness, which the site draws from one side only: the rack's walls.
+# They get a dark lining, because the camera sees them from the inside.
+LINED = {"SERVER_RACK": "Cube1_auv"}
 
 
 def fail(message):
@@ -95,6 +111,18 @@ def members(root, others):
         if child.name not in others:
             found += members(child, others)
     return found
+
+
+def dressing_parts():
+    return tuple(sorted(o.name for o in bpy.data.objects if TAG in o and o.parent and o.parent.name == "ROOM"))
+
+
+def check_nothing_left(everywhere):
+    """An object in no model would silently be missing from the site."""
+    reached = {obj for name in everywhere for obj in members(find_part(name), everywhere - {name})}
+    missing = sorted(o.name for o in bpy.data.objects if o.type == "MESH" and collection_of(o) and o not in reached)
+    if missing:
+        fail(f"In no model: {', '.join(missing)}. Parent them to a part that is exported")
 
 
 def lighten(obj):
@@ -144,6 +172,24 @@ def drop_undersides(obj):
     bm.free()
 
 
+def line_walls(obj, material):
+    """Adds an inward-facing copy of the faces that wear `material`, a millimetre in."""
+    index = next(i for i, slot in enumerate(obj.material_slots) if slot.material.name == material)
+    obj.data.materials.append(get_material("black"))
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    walls = [f for f in bm.faces if f.material_index == index and f.calc_area() > 0.0005]
+    copies = [item for item in bmesh.ops.duplicate(bm, geom=walls)["geom"] if isinstance(item, bmesh.types.BMFace)]
+    bmesh.ops.reverse_faces(bm, faces=copies)
+    bm.normal_update()
+    for vertex in {v for face in copies for v in face.verts}:
+        vertex.co += sum((f.normal for f in vertex.link_faces), Vector()).normalized() * 0.001
+    for face in copies:
+        face.material_index = len(obj.data.materials) - 1
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
 def join(objects, name):
     if len(objects) > 1:
         with bpy.context.temp_override(object=objects[0], active_object=objects[0], selected_objects=objects,
@@ -159,6 +205,11 @@ def join(objects, name):
 def lay_out(pieces, size):
     """One shared UV map for `pieces`, a list of (object, density)."""
     objects = [obj for obj, _ in pieces]
+    # Blender stretches the map to suit a material's picture, so the materials step aside.
+    worn = {obj: list(obj.data.materials) for obj in objects}
+    for obj in objects:
+        for index in range(len(obj.data.materials)):
+            obj.data.materials[index] = None
     for obj in objects:
         layers = obj.data.uv_layers
         if not layers:
@@ -188,6 +239,9 @@ def lay_out(pieces, size):
         bpy.ops.uv.select_all(action="SELECT")
         bpy.ops.uv.pack_islands(rotate=True, scale=True, shape_method="AABB", margin_method="FRACTION", margin=6 / size)
         bpy.ops.object.mode_set(mode="OBJECT")
+    for obj, materials in worn.items():
+        for index, material in enumerate(materials):
+            obj.data.materials[index] = material
 
 
 def bake(pieces, name, size, distance, floor, gain):
@@ -327,11 +381,18 @@ def build_group(settings, parts_elsewhere):
                 obj.hide_render = True
                 continue
             obj.hide_render = True
+            if obj.name in LINED:
+                line_walls(copy, LINED[obj.name])
             density = DENSITY.get(obj.name, 1.0)
             dynamic = collection_of(obj) == DYNAMIC and name not in TOOLS
             if obj.name in ("MAIN_DESK", "HARDWARE_BENCH", "DESK_MAT"):
                 drop_undersides(copy)
             chunks = [(copy, density if isinstance(density, float) else density[1])]
+            for material, share in MATERIAL_DENSITY.items():
+                inside = [i for i, slot in enumerate(copy.material_slots) if slot.material.name == material]
+                apart = split_faces(copy, lambda p: p.material_index in inside) if inside else None
+                if apart:
+                    chunks.append((apart, share))
             if obj.name in FACES:
                 front = split_faces(copy, lambda p: p.normal.dot(FACES[obj.name]) > 0.5)
                 if front:
@@ -389,8 +450,12 @@ def main():
         fail("Run this through `npm run models`")
     if bpy.context.scene.world is None:
         bpy.context.scene.world = bpy.data.worlds.new("World")
-    groups = MODELS[model]
-    everywhere = {name for groups_ in MODELS.values() for *_, names in groups_ for name in names}
+    models = {name: tuple((*rest, names or dressing_parts()) for *rest, names in groups) for name, groups in MODELS.items()}
+    groups = models[model]
+    everywhere = {name for groups_ in models.values() for *_, names in groups_ for name in names}
+    check_nothing_left(everywhere)
+    if not groups[0][-1]:
+        fail("The scene has no set dressing. Run scripts/blender_set_dressing.py first")
     for obj in bpy.data.objects:
         if obj.type == "MESH" and collection_of(obj):
             lighten(obj)
@@ -401,6 +466,11 @@ def main():
         made, named = build_group(settings, everywhere)
         outputs += made
         separate += named
+
+    if model in JOINED:
+        whole = join([obj for obj, *_ in outputs], JOINED[model])
+        merge_materials(whole)
+        outputs = [(whole, JOINED[model], Vector())]
 
     results = {}
     keep = set()

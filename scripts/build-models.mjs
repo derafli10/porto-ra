@@ -1,5 +1,6 @@
-// Bakes blender/workspace_wip.blend into public/models: npm run models [-- stm32 rack desk]
-// Add --draft for quick, grainy shadows. Files are replaced only if every one was built.
+// Bakes blender/workspace_wip.blend into public/models: npm run models [-- stm32 rack desk dressing]
+// Add --draft for quick, grainy shadows and --out=folder to leave the site's files alone.
+// Files are replaced only if every one was built.
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
@@ -11,6 +12,7 @@ const MODELS = {
   stm32: { file: 'stm32-monitor', names: ['STM32_MONITOR', 'HEALTH_OLED_SCREEN'] },
   rack: { file: 'server-rack', names: ['SERVER_RACK', 'SERVER_LED_01'] },
   desk: { file: 'desk-scene', names: ['ROOM', 'ZONE_NORTH', 'MONITOR_SCREEN', 'ZONE_SOUTH', 'BACK_WALL_WINDOW'] },
+  dressing: { file: 'room-dressing', names: ['ROOM_DRESSING'] },
 }
 const USUAL_PLACES = [
   'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe',
@@ -18,9 +20,10 @@ const USUAL_PLACES = [
 ]
 const script = resolve(import.meta.dirname, 'blender_export_site.py')
 const scene = resolve(import.meta.dirname, '../blender/workspace_wip.blend')
-const target = resolve(import.meta.dirname, '../public/models')
 
 const args = process.argv.slice(2)
+const out = args.find((arg) => arg.startsWith('--out='))?.slice('--out='.length)
+const target = out ? resolve(out) : resolve(import.meta.dirname, '../public/models')
 const draft = args.includes('--draft')
 const wanted = args.filter((arg) => !arg.startsWith('--'))
 const unknown = wanted.filter((name) => !(name in MODELS))
@@ -86,7 +89,7 @@ try {
   const built = await Promise.all(names.map(build))
   if (built.every(Boolean)) for (const { from, to } of built) copyFileSync(from, to)
   else {
-    console.error('Nothing in public/models was changed.')
+    console.error(`Nothing in ${target} was changed.`)
     process.exitCode = 1
   }
 } catch (error) {

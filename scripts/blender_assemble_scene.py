@@ -1149,7 +1149,17 @@ def write_site_environment():
 # Previews
 
 
-def render_previews():
+# name: where the camera stands, what it looks at, in Blender's axes, and its field of view.
+SHOTS = {
+    "k0_hero": ((0, 0.2, 1.3), (0, 1.2, 1.13), 42),
+    # K1. The lamp stands just outside the K0 frame.
+    "k1_desk": ((0, -0.25, 1.3), (0, 1.2, 1.13), 50),
+    "desk_stm32_closeup": ((1.05, 0, 1.25), (1.5, 0, 1.25), 40),
+    "server_rack_view": ((-0.2, 0, 1.25), (-1.5, 0, 1.05), 50),
+}
+
+
+def render_previews(shots=SHOTS):
     """From the site's own cameras, see src/scene/cameraKeyframes.ts. Nothing here is saved."""
     scene = bpy.context.scene
     PREVIEWS.mkdir(exist_ok=True)
@@ -1182,13 +1192,6 @@ def render_previews():
     camera = bpy.data.objects.new("preview", data)
     scene.collection.objects.link(camera)
     scene.camera = camera
-    shots = {
-        "k0_hero": ((0, 0.2, 1.3), (0, 1.2, 1.13), 42),
-        # K1. The lamp stands just outside the K0 frame.
-        "k1_desk": ((0, -0.25, 1.3), (0, 1.2, 1.13), 50),
-        "desk_stm32_closeup": ((1.05, 0, 1.25), (1.5, 0, 1.25), 40),
-        "server_rack_view": ((-0.2, 0, 1.25), (-1.5, 0, 1.05), 50),
-    }
     for name, (spot, target, fov) in shots.items():
         camera.location = spot
         camera.rotation_euler = (Vector(target) - Vector(spot)).to_track_quat("-Z", "Y").to_euler()
@@ -1239,4 +1242,5 @@ def main():
         render_previews()
 
 
-main()
+if __name__ == "__main__":
+    main()

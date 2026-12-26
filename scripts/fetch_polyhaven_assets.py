@@ -48,6 +48,18 @@ WANTED = {
         "id": "desk_lamp_arm_01", "type": "models", "find": ("lamp", "desk"),
         "why": "The only modern desk lamp in the library",
     },
+    "books": {
+        "id": "book_encyclopedia_set_01", "type": "models", "find": ("books",),
+        "why": "Plain hardcovers as separate volumes, so the shelf can use four of the twenty",
+    },
+    "box": {
+        "id": "CheeseBox_01", "type": "models", "find": ("containers", "wood"),
+        "why": "Small lidded wooden box under 1,000 triangles, for loose components",
+    },
+    "plant": {
+        "id": "potted_plant_04", "type": "models", "find": ("potted plants",),
+        "why": "The only compact succulent, 27 cm tall and without dense foliage",
+    },
 }
 # No usable mug or modern wide desk exists there, so blender_assemble_scene.py builds both.
 MAPS = {"diffuse": "Diffuse", "roughness": "Rough", "normal": "nor_gl"}
