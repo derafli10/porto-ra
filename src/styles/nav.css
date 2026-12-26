@@ -24,11 +24,29 @@
   gap: 12px;
 }
 
-/* The same control as in the 3D scene, in the theme's colours. */
+/* Plain text here. Over the 3D scene the same control needs its boxes to stay legible. */
 .nav .lang {
-  --lang-border: var(--control-border);
-  --lang-bg: var(--bg-primary);
-  --lang-text: var(--text-primary);
+  --lang-text: var(--focus-ring);
+}
+
+.nav .lang__button {
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  text-underline-offset: 8px;
+}
+
+.nav .lang__button:hover {
+  color: var(--text-primary);
+}
+
+.nav .lang__button[aria-pressed='true'] {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-primary);
+  text-decoration-thickness: 2px;
 }
 
 .nav__list {

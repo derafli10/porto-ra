@@ -27,7 +27,7 @@
   --portrait-light: #f2e9e9;
   --portrait-border: 1px solid var(--border-color);
   --portrait-padding: 12px;
-  --name-size: clamp(2.5rem, 1.2rem + 5.2vw, 5.25rem);
+  --name-size: clamp(3rem, 1.4rem + 5.6vw, 6.25rem);
   --name-leading: 1.05;
   --focus-ring: var(--text-primary);
   --control-border: var(--text-secondary);

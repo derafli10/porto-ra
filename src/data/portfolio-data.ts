@@ -29,9 +29,9 @@ export const HERO: Hero = {
     zh: '软件与硬件工程师',
   },
   study: {
-    en: 'Applied Computer Engineering, IPB University',
-    id: 'Applied Computer Engineering, IPB University',
-    zh: '茂物农业大学 应用计算机工程',
+    en: 'Applied Computer Engineering student, IPB University',
+    id: 'Mahasiswa Applied Computer Engineering, IPB University',
+    zh: '茂物农业大学 应用计算机工程专业学生',
   },
   portrait: {
     src: '/images/potrait-hero.webp',
@@ -62,9 +62,9 @@ export const HERO: Hero = {
     },
     elegant: {
       intro: {
-        en: 'Applied Computer Engineering student at IPB University building end-to-end embedded systems and web software.',
-        id: 'Mahasiswa Applied Computer Engineering di IPB University yang membangun sistem embedded dan perangkat lunak web secara menyeluruh.',
-        zh: '茂物农业大学应用计算机工程专业学生，构建端到端的嵌入式系统与 Web 软件。',
+        en: 'Builds embedded systems end to end, from the circuit board to the web software around it.',
+        id: 'Membangun sistem embedded secara menyeluruh, dari papan sirkuit hingga perangkat lunak web di sekitarnya.',
+        zh: '构建完整的嵌入式系统，从电路板到与之配套的 Web 软件。',
       },
       explore: { en: 'Explore projects', id: 'Lihat proyek', zh: '查看项目' },
       status: {

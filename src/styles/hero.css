@@ -38,8 +38,11 @@
 }
 
 .hero__intro {
-  max-width: 46ch;
-  margin: 28px 0 0;
+  max-width: 34ch;
+  margin: 32px 0 0;
+  font-size: clamp(1.125rem, 0.95rem + 0.7vw, 1.5rem);
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 .hero__log {
@@ -186,28 +189,32 @@
 
 /* Skills */
 
+/* Set like a specification sheet: what it is on the left, the parts on the right. */
 .skills {
-  display: grid;
-  gap: var(--grid-gap);
-  padding: var(--grid-frame);
-  background: var(--grid-fill);
+  border-top: 1px solid var(--rule-strong);
 }
 
 .skills__group {
-  padding: var(--card-padding);
-  background: var(--card-bg);
+  display: grid;
+  gap: 8px 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .skills__title {
-  margin: 0 0 16px;
+  margin: 0;
+  color: var(--text-secondary);
   font-family: var(--font-body);
-  font-size: 1.0625rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 400;
 }
 
 .skills__list {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  font-variant-ligatures: none;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -243,8 +250,10 @@
 }
 
 @media (min-width: 760px) {
-  .skills {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .skills__group {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    align-items: baseline;
+    padding: 24px 0;
   }
 }
 

@@ -22,7 +22,7 @@
 
   --portrait-border: 1px solid var(--accent-primary);
   --portrait-padding: 12px;
-  --name-size: clamp(3rem, 1.4rem + 6.4vw, 6.5rem);
+  --name-size: clamp(3.5rem, 1.2rem + 8vw, 8rem);
   --name-leading: 1;
   --focus-ring: var(--text-primary);
   --control-border: #857d6b;
