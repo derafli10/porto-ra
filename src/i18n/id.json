@@ -74,5 +74,7 @@
   "s4.overflow": "uart2: overflow, 512 byte hilang",
   "s4.override": "boot: override debug diterima",
   "s4.operator": "operator: Rafliza Ardiansa",
-  "s4.loading": "memuat profil"
+  "s4.loading": "memuat profil",
+  "load.scene": "Memuat ruang kerja 3D",
+  "footer.fonts": "Font: JetBrains Mono, Playfair Display, dan Inter, dengan SIL Open Font License 1.1."
 }

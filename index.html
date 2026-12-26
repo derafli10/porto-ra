@@ -2,17 +2,66 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preload" href="/fonts/jetbrains-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin />
     <title>Rafliza Ardiansa, Software &amp; Hardware Engineer</title>
     <meta name="description" content="Portfolio of Rafliza Ardiansa: embedded systems, circuit boards and the web software around them." />
+    <meta name="theme-color" content="#0e0f11" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Rafliza Ardiansa, Software &amp; Hardware Engineer" />
+    <meta property="og:description" content="Portfolio of Rafliza Ardiansa: embedded systems, circuit boards and the web software around them." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/jetbrains-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* Inline so it shows with the page itself. Values match src/styles/base.css. */
+      .preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 16px;
+        background: #0e0f11;
+        color: #dadcd9;
+        font: 15px/1.5 'JetBrains Mono', Consolas, Menlo, monospace;
+      }
+      .preloader p {
+        display: flex;
+        justify-content: space-between;
+        width: min(320px, 100vw - 48px);
+        margin: 0;
+      }
+      .preloader__bar {
+        width: min(320px, 100vw - 48px);
+        height: 2px;
+        background: #343a40;
+      }
+      .preloader__bar::after {
+        content: '';
+        display: block;
+        height: 100%;
+        background: #d6973a;
+        transform: scaleX(var(--preloader-progress, 0));
+        transform-origin: left;
+      }
+      .preloader[hidden],
+      .preloader__bar[hidden] {
+        display: none;
+      }
+    </style>
   </head>
   <body>
     <div id="hud" class="hud">
       <button id="skip" class="skip" type="button">Skip to profile</button>
     </div>
+    <div id="preloader" class="preloader">
+      <p><span id="preloader-status" role="status">Loading 3D workspace</span><span id="preloader-percent"></span></p>
+      <div id="preloader-bar" class="preloader__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden></div>
+    </div>
+    <noscript>This portfolio needs JavaScript to run.</noscript>
     <div id="app"></div>
     <div id="scroll-track" class="scroll-track" aria-hidden="true" hidden></div>
     <script type="module" src="/src/main.ts"></script>

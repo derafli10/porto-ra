@@ -14,6 +14,7 @@ const BEAT_MS = 60_000 / BPM
 const TRACE = { left: 10, right: 246, top: 36, bottom: 94, windowMs: 2800 }
 
 const FRAME_MS = 1000 / 30
+const LOW_POWER_FRAME_MS = 1000 / 12
 /** Absorbs rAF jitter so a 60 Hz display lands on every second frame. */
 const FRAME_SLACK_MS = 3
 const READOUT_MS = 1000
@@ -32,9 +33,10 @@ export class OledHealthCanvas extends CanvasScreen {
     super(mesh, { width: 256, height: 160, scale: 2, anisotropy })
   }
 
-  protected shouldDraw({ time, reducedMotion }: ScreenFrame): boolean {
+  protected shouldDraw({ time, reducedMotion, lowPower }: ScreenFrame): boolean {
     if (reducedMotion !== this.lastReduced) return true
-    return !reducedMotion && time - this.lastDraw >= FRAME_MS - FRAME_SLACK_MS
+    const interval = lowPower ? LOW_POWER_FRAME_MS : FRAME_MS
+    return !reducedMotion && time - this.lastDraw >= interval - FRAME_SLACK_MS
   }
 
   protected draw({ time, reducedMotion }: ScreenFrame): void {

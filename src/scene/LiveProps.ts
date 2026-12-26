@@ -21,24 +21,34 @@ const ALERT_FULL = 0.785
 export class LiveProps {
   /** Debug switch: hold every screen and light as it is. */
   frozen = false
-  readonly desktop: DesktopCanvas | null
-  readonly oled: OledHealthCanvas | null
+  /** Low quality tier: fewer redraws. */
+  lowPower = false
+  desktop: DesktopCanvas | null = null
+  oled: OledHealthCanvas | null = null
 
   private readonly lights: LightRig
-  private readonly leds: ServerLeds
+  private readonly scene: Scene
+  private readonly anisotropy: number
+  private leds: ServerLeds | null = null
   private readonly frustum = new Frustum()
   private readonly matrix = new Matrix4()
 
   constructor(scene: Scene, renderer: WebGLRenderer, lights: LightRig) {
+    this.scene = scene
     this.lights = lights
-    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-    const monitor = scene.getObjectByName(MESH.monitorScreen)
-    const oled = scene.getObjectByName(MESH.healthOledScreen)
+    this.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    this.attach()
+  }
+
+  /** Finds the screens and lights by name. Call again after `dispose` when models change. */
+  attach(): void {
+    const monitor = this.scene.getObjectByName(MESH.monitorScreen)
+    const oled = this.scene.getObjectByName(MESH.healthOledScreen)
     const scale = window.devicePixelRatio > 1 ? DESKTOP_SCALE_HIGH_DPI : 1
     // Missing meshes are already reported by validateSceneContracts.
-    this.desktop = monitor instanceof Mesh ? new DesktopCanvas(monitor, scale, anisotropy) : null
-    this.oled = oled instanceof Mesh ? new OledHealthCanvas(oled, anisotropy) : null
-    this.leds = new ServerLeds(scene)
+    this.desktop = monitor instanceof Mesh ? new DesktopCanvas(monitor, scale, this.anisotropy) : null
+    this.oled = oled instanceof Mesh ? new OledHealthCanvas(oled, this.anisotropy) : null
+    this.leds = new ServerLeds(this.scene)
   }
 
   /** Expects up-to-date world matrices. Screens out of view are left alone. */
@@ -51,15 +61,15 @@ export class LiveProps {
     if (this.frozen) return
     const alert = MathUtils.smoothstep(progress, ALERT_FROM, ALERT_FULL)
     this.lights.setAlert(alert)
-    this.leds.setAlert(alert)
+    this.leds?.setAlert(alert)
     this.frustum.setFromProjectionMatrix(
       this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
-    const frame = { time, reducedMotion, progress, aspect: camera.aspect }
+    const frame = { time, reducedMotion, progress, aspect: camera.aspect, lowPower: this.lowPower }
     for (const screen of [this.desktop, this.oled]) {
       if (screen && this.isVisible(screen)) screen.update(frame)
     }
-    this.leds.update(time, reducedMotion)
+    this.leds?.update(time, reducedMotion)
   }
 
   /** Redraws the screens that show words, the next time they are in view. */
@@ -70,7 +80,10 @@ export class LiveProps {
   dispose(): void {
     this.desktop?.dispose()
     this.oled?.dispose()
-    this.leds.dispose()
+    this.leds?.dispose()
+    this.desktop = null
+    this.oled = null
+    this.leds = null
   }
 
   private isVisible({ mesh }: CanvasScreen): boolean {

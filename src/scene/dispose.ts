@@ -22,7 +22,11 @@ export function disposeObject(root: Object3D): void {
     }
   }
 
-  for (const texture of textures) texture.dispose()
+  for (const texture of textures) {
+    texture.dispose()
+    // Loaded models decode their images to bitmaps, which hold memory of their own.
+    if (texture.image instanceof ImageBitmap) texture.image.close()
+  }
   for (const material of materials) material.dispose()
   for (const geometry of geometries) geometry.dispose()
   root.removeFromParent()

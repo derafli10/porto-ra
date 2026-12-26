@@ -43,6 +43,17 @@
   pointer-events: none;
 }
 
+.profile__footer {
+  padding: 24px var(--page-inline) 40px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.profile__footer p {
+  margin: 0;
+}
+
 /* Chinese fills its line box, so it needs more air between lines. */
 :lang(zh) .profile {
   line-height: 1.75;

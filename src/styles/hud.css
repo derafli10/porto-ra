@@ -152,6 +152,11 @@
   gap: 8px;
 }
 
+/* Above the preloader, so Skip works from the start. */
+[data-loading] .hud {
+  z-index: calc(var(--z-preloader) + 1);
+}
+
 .lang {
   display: flex;
 }

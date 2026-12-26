@@ -9,6 +9,10 @@ export interface AppEvents {
   'state:change': { from: AppState; to: AppState }
   'scene:ready': undefined
   'scene:unavailable': { reason: string }
+  /** Bytes of model files. Never emitted when there are none. */
+  'load:progress': { loaded: number; total: number }
+  /** The scene may be shown. Models can still be on their way. */
+  'load:done': undefined
   /** Normalized position on the scroll track, 0 to 1. */
   'scroll:progress': { progress: number }
   'motion:change': { reduced: boolean }

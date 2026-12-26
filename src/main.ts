@@ -13,9 +13,11 @@ import { AppStateMachine, isProfileState } from './core/AppStateMachine'
 import { EventBus } from './core/EventBus'
 import { watchMotionPreference } from './core/motionPreference'
 import { ProfileHandoff } from './core/ProfileHandoff'
+import { reasonForFlatPage } from './core/Quality'
 import { i18n } from './i18n/I18nManager'
 import { HotspotManager } from './ui/HotspotManager'
 import { createLanguageSwitcher } from './ui/LanguageSwitcher'
+import { Preloader } from './ui/Preloader'
 import { ProfileOverlay } from './ui/ProfileOverlay'
 import { SkipButton } from './ui/SkipButton'
 
@@ -23,13 +25,17 @@ import { SkipButton } from './ui/SkipButton'
 const loadSceneModules = () =>
   Promise.all([import('./scene/SceneManager'), import('./core/ScrollController')])
 
+/** On a slow connection the greybox shows after this, and models join as they arrive. */
+const REVEAL_AFTER_MS = 6000
+
 function bootstrap(): () => void {
   const container = document.querySelector<HTMLElement>('#app')
   const track = document.querySelector<HTMLElement>('#scroll-track')
   const hud = document.querySelector<HTMLElement>('#hud')
   const skipButton = document.querySelector<HTMLButtonElement>('#skip')
-  if (!container || !track || !hud || !skipButton) {
-    throw new Error('Missing #app, #scroll-track, #hud or #skip in index.html')
+  const cover = document.querySelector<HTMLElement>('#preloader')
+  if (!container || !track || !hud || !skipButton || !cover) {
+    throw new Error('Missing #app, #scroll-track, #hud, #skip or #preloader in index.html')
   }
 
   i18n.start()
@@ -38,6 +44,7 @@ function bootstrap(): () => void {
   const handoff = new ProfileHandoff(bus, machine)
   const skip = new SkipButton(skipButton, bus)
   const overlay = new ProfileOverlay(document.body, [container, hud], skipButton, bus)
+  const preloader = new Preloader(cover, bus)
   const languages = createLanguageSwitcher()
   hud.append(languages)
   const stopWatchingMotion = watchMotionPreference(bus)
@@ -47,17 +54,19 @@ function bootstrap(): () => void {
     () => skip.dispose(),
     () => overlay.dispose(),
     stopWatchingMotion,
+    () => preloader.dispose(),
     () => languages.remove(),
     i18n.onChange((lang) => bus.emit('lang:change', { lang })),
   ]
   let disposed = false
   let sceneStarted = false
+  let revealTimer = 0
 
   bus.on('scene:ready', () => {
     if (machine.current === 'LOADING') machine.transition('INTRO')
   })
   bus.on('scene:unavailable', ({ reason }) => {
-    console.warn(`[main] 3D scene unavailable, falling back to the 2D profile: ${reason}`)
+    if (import.meta.env.DEV) console.info(`[main] No 3D scene, showing the profile: ${reason}`)
     machine.transition('PROFILE_ELEGANT')
   })
 
@@ -86,10 +95,21 @@ function bootstrap(): () => void {
     // Announced once at startup, before the scene existed to hear it.
     cleanups.push(watchMotionPreference(bus))
     scene.start()
+    // The greybox is ready; hold the cover a little for the real models.
+    await Promise.race([
+      scene.loadModels(),
+      new Promise<void>((resolve) => {
+        revealTimer = window.setTimeout(resolve, REVEAL_AFTER_MS)
+      }),
+    ])
+    window.clearTimeout(revealTimer)
+    if (disposed) return
     // After start(), so a reload partway down the page syncs from INTRO.
     const scroll = new ScrollController(track, bus)
     cleanups.push(() => scroll.dispose())
     handoff.attach(scroll)
+    bus.emit('load:done')
+    scene.checkFrameRate()
 
     // The DEV guard lets the bundler drop the panel and lil-gui from production.
     if (
@@ -106,10 +126,15 @@ function bootstrap(): () => void {
   bus.on('portfolio:return-to-scene', () => {
     if (!sceneStarted) void startScene()
   })
-  void startScene()
+
+  const flatReason = reasonForFlatPage()
+  if (flatReason === 'no-webgl2') bus.emit('scene:unavailable', { reason: flatReason })
+  else if (flatReason) bus.emit('portfolio:skip-to-elegant')
+  else void startScene()
 
   return () => {
     disposed = true
+    window.clearTimeout(revealTimer)
     for (const cleanup of cleanups.reverse()) cleanup()
   }
 }

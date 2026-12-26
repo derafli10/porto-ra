@@ -121,8 +121,15 @@ export class DebugPanel {
     folder.add(readout, 'coverage').name('screen cover').listen().disable()
   }
 
-  private addScreensFolder({ live }: SceneManager): void {
+  private addScreensFolder(manager: SceneManager): void {
+    const { live, renderer } = manager
     const counts = {
+      get quality() {
+        return manager.quality
+      },
+      get drawCalls() {
+        return renderer.info.render.calls
+      },
       get desktop() {
         return live.desktop?.redraws ?? 0
       },
@@ -132,6 +139,8 @@ export class DebugPanel {
     }
     const folder = this.gui.addFolder('Screens').close()
     folder.add(live, 'frozen').name('freeze')
+    folder.add(counts, 'quality').listen().disable()
+    folder.add(counts, 'drawCalls').name('draw calls').listen().disable()
     folder.add(counts, 'desktop').name('OS redraws').listen().disable()
     folder.add(counts, 'oled').name('OLED redraws').listen().disable()
   }

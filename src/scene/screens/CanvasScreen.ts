@@ -9,6 +9,7 @@ export interface ScreenFrame {
   progress: number
   /** Viewport width over height. */
   aspect: number
+  lowPower: boolean
 }
 
 export interface ScreenOptions {

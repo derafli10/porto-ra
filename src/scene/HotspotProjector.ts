@@ -5,7 +5,7 @@ import { HOTSPOT_WINDOWS } from '../core/hotspots'
 import type { HotspotId, HotspotWindow } from '../core/hotspots'
 import { MESH } from './contracts'
 
-/** Object each hotspot follows, and the point its line touches, in that object's space. */
+/** Object each hotspot belongs to, and the point its line touches, in that object's space. */
 const TARGETS: Readonly<Record<HotspotId, { mesh: string; anchor: Vector3 }>> = {
   // Right end of the first mini PC.
   homelab: { mesh: MESH.serverRack, anchor: new Vector3(0.17, 0.46, 0.21) },
@@ -17,7 +17,7 @@ const TARGETS: Readonly<Record<HotspotId, { mesh: string; anchor: Vector3 }>> = 
 const FACING_LIMIT = 0.12
 
 interface Tracked extends HotspotWindow {
-  object: Object3D
+  center: Vector3
   anchor: Vector3
   x: number
   y: number
@@ -30,13 +30,25 @@ export class HotspotProjector {
   private readonly tracked: Tracked[] = []
   private readonly point = new Vector3()
 
+  /**
+   * Reads the greybox once. Models may have their origin anywhere but must stand in the
+   * same place, so the points still hold after a swap. Needs world matrices.
+   */
   constructor(root: Object3D, bus: EventBus) {
     this.bus = bus
     for (const window of HOTSPOT_WINDOWS) {
       const { mesh, anchor } = TARGETS[window.id]
       // A missing name is already reported by validateSceneContracts.
       const object = root.getObjectByName(mesh)
-      if (object) this.tracked.push({ ...window, object, anchor, x: 0, y: 0, visible: false })
+      if (!object) continue
+      this.tracked.push({
+        ...window,
+        center: new Vector3().setFromMatrixPosition(object.matrixWorld),
+        anchor: anchor.clone().applyMatrix4(object.matrixWorld),
+        x: 0,
+        y: 0,
+        visible: false,
+      })
     }
   }
 
@@ -44,13 +56,12 @@ export class HotspotProjector {
   update(camera: PerspectiveCamera, width: number, height: number, progress: number): void {
     for (const hotspot of this.tracked) {
       const inWindow = progress >= hotspot.from && progress <= hotspot.until
-      if (!inWindow || !this.isFacing(hotspot.object, camera)) {
+      if (!inWindow || !this.isFacing(hotspot.center, camera)) {
         this.hide(hotspot)
         continue
       }
       const { x: ndcX, y: ndcY } = this.point
         .copy(hotspot.anchor)
-        .applyMatrix4(hotspot.object.matrixWorld)
         .project(camera)
       // A tenth of a pixel is enough to look attached and avoids needless events.
       const x = Math.round((ndcX * 0.5 + 0.5) * width * 10) / 10
@@ -67,8 +78,8 @@ export class HotspotProjector {
     for (const hotspot of this.tracked) this.hide(hotspot)
   }
 
-  private isFacing(object: Object3D, camera: PerspectiveCamera): boolean {
-    const { x, z } = this.point.setFromMatrixPosition(object.matrixWorld).project(camera)
+  private isFacing(center: Vector3, camera: PerspectiveCamera): boolean {
+    const { x, z } = this.point.copy(center).project(camera)
     return z < 1 && Math.abs(x) < FACING_LIMIT
   }
 

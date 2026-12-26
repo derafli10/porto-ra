@@ -66,8 +66,13 @@ export class ServerLeds {
     }
   }
 
+  /** Leaves every light as it was found, so another instance can take over. */
   dispose(): void {
-    for (const { material } of this.leds) material.dispose()
+    this.setAlert(0)
+    for (const { material, base } of this.leds) {
+      material.emissiveIntensity = base
+      material.dispose()
+    }
     this.leds.length = 0
   }
 }

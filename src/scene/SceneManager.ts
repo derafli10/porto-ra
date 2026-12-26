@@ -1,3 +1,4 @@
+import models from 'virtual:models'
 import {
   ACESFilmicToneMapping,
   Color,
@@ -6,9 +7,13 @@ import {
   Vector2,
   WebGLRenderer,
 } from 'three'
+import type { Group, Object3D } from 'three'
 import { isProfileState } from '../core/AppStateMachine'
 import type { EventBus } from '../core/EventBus'
+import { FrameMonitor } from '../core/Quality'
+import type { QualityTier } from '../core/Quality'
 import { i18n } from '../i18n/I18nManager'
+import type { AssetLoader } from './AssetLoader'
 import { samplePose } from './cameraKeyframes'
 import { CameraRig } from './CameraRig'
 import { MESH, validateSceneContracts } from './contracts'
@@ -20,10 +25,12 @@ import { HotspotProjector } from './HotspotProjector'
 import { createLightRig } from './lighting'
 import type { LightRig } from './lighting'
 import { LiveProps } from './LiveProps'
+import { checkReplacement, normalizeScreens, removeLightsAndCameras } from './modelContract'
 
 const BACKGROUND = 0x0e0f11
 const MAX_DPR_DESKTOP = 2
 const MAX_DPR_MOBILE = 1.5
+const MAX_DPR_LOW = 1
 
 type PauseReason = 'hidden' | 'profile' | 'context-lost'
 
@@ -38,7 +45,10 @@ export class SceneManager {
   private readonly bus: EventBus
   private readonly unsubscribers: ReadonlyArray<() => void>
   private readonly hotspots: HotspotProjector
-  private readonly screen: ScreenTarget
+  private readonly frames = new FrameMonitor()
+  private screen: ScreenTarget
+  private assets: AssetLoader | null = null
+  private tier: QualityTier = 'high'
   private readonly resizeObserver: ResizeObserver
   private readonly pauseReasons = new Set<PauseReason>()
   private readonly size = new Vector2()
@@ -81,11 +91,9 @@ export class SceneManager {
     this.scene.background = new Color(BACKGROUND)
     this.scene.fog = this.lights.fog
     this.scene.add(this.rig.pivot, this.lights.group, createGreybox())
+    this.scene.updateMatrixWorld(true)
     validateSceneContracts(this.scene)
-    this.screen = measureScreen(
-      this.scene.getObjectByName(MESH.monitorScreen),
-      this.rig.pivot.position.z,
-    )
+    this.screen = this.measureMonitor()
     this.live = new LiveProps(this.scene, renderer, this.lights)
     this.hotspots = new HotspotProjector(this.scene, bus)
 
@@ -127,6 +135,66 @@ export class SceneManager {
     this.followScroll()
   }
 
+  get quality(): QualityTier {
+    return this.tier
+  }
+
+  /** Watches the next two seconds of frames and lowers quality if they are slow. */
+  checkFrameRate(): void {
+    if (this.tier === 'high') this.frames.reset()
+  }
+
+  setQuality(tier: QualityTier): void {
+    this.tier = tier
+    this.live.lowPower = tier === 'low'
+    this.handleResize()
+  }
+
+  /**
+   * Swaps greybox parts for the models in public/models as each one arrives. Resolves
+   * when all are in or have failed; a failure leaves its greybox part in place.
+   */
+  async loadModels(): Promise<void> {
+    const files = Object.entries(models).map(([name, info]) => ({ name, ...info }))
+    if (files.length === 0) return
+    const total = files.reduce((sum, { bytes }) => sum + bytes, 0)
+    let loaded = 0
+    const count = (bytes: number): void => {
+      loaded += bytes
+      if (!this.disposed) this.bus.emit('load:progress', { loaded, total })
+    }
+    count(0)
+
+    const { AssetLoader } = await import('./AssetLoader')
+    const assets = await AssetLoader.create(files, this.renderer)
+    if (this.disposed) {
+      assets.dispose()
+      return
+    }
+    this.assets = assets
+    await Promise.all(
+      files.map(async ({ name, bytes }) => {
+        let received = 0
+        try {
+          const model = await assets.load(name, (piece) => {
+            received += piece
+            count(piece)
+          })
+          if (this.disposed) disposeObject(model)
+          else this.install(name, model)
+        } catch (error) {
+          if (this.disposed) return
+          // A failed file must not leave the bar short of the end.
+          count(bytes - received)
+          if (import.meta.env.DEV) console.warn(`[models] ${name} failed, keeping the greybox:`, error)
+        }
+      }),
+    )
+    assets.dispose()
+    this.assets = null
+    this.checkFrameRate()
+  }
+
   start(): void {
     if (this.started || this.disposed) return
     this.started = true
@@ -148,6 +216,7 @@ export class SceneManager {
     canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
 
+    this.assets?.dispose()
     this.live.dispose()
     disposeObject(this.scene)
     this.scene.clear()
@@ -155,6 +224,51 @@ export class SceneManager {
     // Browsers cap live contexts, so release this one now instead of at GC.
     this.renderer.forceContextLoss()
     canvas.remove()
+  }
+
+  /**
+   * Each top-level object replaces the greybox part with the same name. One that would
+   * break the camera, the screens or the hotspots is refused, and the greybox stays.
+   */
+  private install(file: string, model: Group): void {
+    removeLightsAndCameras(model)
+    model.updateMatrixWorld(true)
+    const accepted: { incoming: Object3D; current: Object3D | undefined }[] = []
+    for (const incoming of [...model.children]) {
+      // An unnamed object replaces nothing; it only joins the room.
+      const current = incoming.name ? this.scene.getObjectByName(incoming.name) : undefined
+      const problems = current ? checkReplacement(current, incoming) : []
+      if (problems.length === 0) {
+        accepted.push({ incoming, current })
+        continue
+      }
+      if (import.meta.env.DEV) {
+        console.warn(`[models] ${file}: keeping the greybox "${incoming.name}". ${problems.join('. ')}.`)
+      }
+      disposeObject(incoming)
+    }
+    if (accepted.length === 0) return
+
+    // Screens and lights let go of the old parts before those are freed.
+    this.live.dispose()
+    for (const { incoming, current } of accepted) {
+      this.scene.attach(incoming)
+      incoming.updateMatrixWorld(true)
+      normalizeScreens(incoming)
+      if (current) disposeObject(current)
+    }
+    this.scene.updateMatrixWorld(true)
+    validateSceneContracts(this.scene)
+    this.live.attach()
+    this.screen = this.measureMonitor()
+    this.followScroll()
+  }
+
+  private measureMonitor(): ScreenTarget {
+    return measureScreen(
+      this.scene.getObjectByName(MESH.monitorScreen),
+      this.rig.pivot.position.z,
+    )
   }
 
   private followScroll(): void {
@@ -190,6 +304,7 @@ export class SceneManager {
   private readonly tick = (time: number): void => {
     this.frameId = requestAnimationFrame(this.tick)
     if (this.resizePending) this.handleResize()
+    if (this.frames.isTooSlow(time)) this.setQuality('low')
     this.render(time)
   }
 
@@ -214,7 +329,8 @@ export class SceneManager {
     const width = Math.max(1, renderer.domElement.clientWidth)
     const height = Math.max(1, renderer.domElement.clientHeight)
     const isMobile = window.matchMedia('(pointer: coarse)').matches
-    const maxDpr = isMobile ? MAX_DPR_MOBILE : MAX_DPR_DESKTOP
+    const usual = isMobile ? MAX_DPR_MOBILE : MAX_DPR_DESKTOP
+    const maxDpr = this.tier === 'low' ? MAX_DPR_LOW : usual
     const pixelRatio = Math.min(window.devicePixelRatio, maxDpr)
 
     renderer.getSize(this.size)

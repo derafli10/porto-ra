@@ -74,5 +74,7 @@
   "s4.overflow": "uart2: overflow, 512 bytes dropped",
   "s4.override": "boot: debug override accepted",
   "s4.operator": "operator: Rafliza Ardiansa",
-  "s4.loading": "loading profile"
+  "s4.loading": "loading profile",
+  "load.scene": "Loading 3D workspace",
+  "footer.fonts": "Fonts: JetBrains Mono, Playfair Display and Inter, under the SIL Open Font License 1.1."
 }

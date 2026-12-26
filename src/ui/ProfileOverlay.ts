@@ -136,7 +136,9 @@ export class ProfileOverlay {
       main.append(section)
       targets.push({ section, label: name })
     }
-    root.append(createProfileNav(targets, this.themeSwitcher.button, this.back), main)
+    const footer = element('footer', 'profile__footer')
+    footer.append(label('p', '', 'footer.fonts'))
+    root.append(createProfileNav(targets, this.themeSwitcher.button, this.back), main, footer)
   }
 
   private openCaseStudy(id: FeaturedId): void {
