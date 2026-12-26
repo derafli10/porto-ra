@@ -1,4 +1,5 @@
 import 'lenis/dist/lenis.css'
+import './styles/fonts.css'
 import './styles/base.css'
 import { AppStateMachine } from './core/AppStateMachine'
 import { EventBus } from './core/EventBus'
