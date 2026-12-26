@@ -36,6 +36,8 @@ CACHE = BLENDER / "polyhaven_cache"
 OUTPUT = BLENDER / "workspace_wip.blend"
 PREVIEWS = BLENDER / "previews"
 SITE_ENVIRONMENT = ROOT / "public" / "env" / "workspace.hdr"
+# Pixels along a side of the sharpest and the blurriest level. three.js expects 8 for the last.
+ENVIRONMENT_SIZE, ENVIRONMENT_SMALLEST = 32, 8
 
 REFERENCE, STATIC, DYNAMIC, SCREENS = "REFERENCE", "STATIC_BAKED", "DYNAMIC_PBR", "SCREENS"
 ZONES = ("ROOM", "ZONE_NORTH", "ZONE_WEST", "ZONE_SOUTH", "ZONE_EAST")
@@ -1088,14 +1090,55 @@ def set_world():
 
 
 def write_site_environment():
-    """The HDRI at a quarter of its size. Reflections are blurred anyway, and it is 12 times smaller."""
+    """
+    What metal reflects on the site: a small cube of the HDRI, blurred once per level of
+    roughness. three.js can do this in the browser, but there it freezes the page.
+
+    The image holds six sides next to each other, and each level below the last at half the
+    size. src/scene/AssetLoader.ts reads it back. The maths follows three.js PMREMGenerator.
+    """
     source = load_image(next((CACHE / "monochrome_studio_02").glob("*.hdr")), False)
     width, height = source.size
     pixels = np.empty(width * height * 4, dtype=np.float32)
     source.pixels.foreach_get(pixels)
-    small = pixels.reshape(height // 4, 4, width // 4, 4, 4).mean(axis=(1, 3))
-    image = bpy.data.images.new("environment", width // 4, height // 4, float_buffer=True, is_data=True)
-    image.pixels.foreach_set(small.ravel())
+    light = pixels.reshape(height // 4, 4, width // 4, 4, 4).mean(axis=(1, 3))[..., :3]
+    rows, columns = light.shape[:2]
+
+    # Direction and solid angle of every pixel, on the site's axes, bottom row first.
+    up = ((np.arange(rows) + 0.5) / rows - 0.5) * np.pi
+    around = ((np.arange(columns) + 0.5) / columns - 0.5) * 2 * np.pi
+    up, around = np.meshgrid(up, around, indexing="ij")
+    towards = np.stack([np.cos(up) * np.cos(around), np.sin(up), np.cos(up) * np.sin(around)], axis=-1).reshape(-1, 3).astype(np.float32)
+    weight = np.cos(up).reshape(-1).astype(np.float32)
+    light = light.reshape(-1, 3)
+
+    levels = int(math.log2(ENVIRONMENT_SIZE / ENVIRONMENT_SMALLEST))
+    picture = np.zeros((2 * ENVIRONMENT_SIZE - ENVIRONMENT_SMALLEST, 6 * ENVIRONMENT_SIZE, 4), dtype=np.float32)
+    picture[..., 3] = 1
+    top = 0
+    for level in range(levels + 1):
+        side = ENVIRONMENT_SIZE >> level
+        # The sharpest level gets just enough blur to cover the gaps between pixels.
+        roughness = max(1 - math.sqrt(1 - level / levels), 0.12)
+        spread = roughness ** 4
+        t, s = np.meshgrid(*[(np.arange(side) + 0.5) / side * 2 - 1] * 2, indexing="ij")
+        one = np.ones_like(s)
+        faces = ((one, -t, -s), (-one, -t, s), (s, one, t), (s, -one, -t), (s, -t, one), (-s, -t, -one))
+        for face, axes in enumerate(faces):
+            normal = np.stack(axes, axis=-1).reshape(-1, 3).astype(np.float32)
+            normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+            # three.js mirrors X when it reads a cube that it did not draw itself.
+            normal[:, 0] *= -1
+            blurred = np.empty((len(normal), 3), dtype=np.float32)
+            for start in range(0, len(normal), 128):
+                facing = np.clip(normal[start:start + 128] @ towards.T, 0, 1)
+                share = weight * facing / (1 + spread + (spread - 1) * facing) ** 2
+                blurred[start:start + 128] = (share @ light) / share.sum(axis=1, keepdims=True)
+            picture[top:top + side, face * side:(face + 1) * side, :3] = blurred.reshape(side, side, 3)
+        top += side
+
+    image = bpy.data.images.new("environment", picture.shape[1], picture.shape[0], float_buffer=True, is_data=True)
+    image.pixels.foreach_set(picture[::-1].ravel())
     image.file_format = "HDR"
     image.filepath_raw = str(SITE_ENVIRONMENT)
     SITE_ENVIRONMENT.parent.mkdir(parents=True, exist_ok=True)

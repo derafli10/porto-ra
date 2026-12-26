@@ -38,10 +38,16 @@ export class LiveProps {
     this.scene = scene
     this.lights = lights
     this.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-    this.attach()
   }
 
-  /** Finds the screens and lights by name. Call again after `dispose` when models change. */
+  get attached(): boolean {
+    return this.leds !== null
+  }
+
+  /**
+   * Finds the screens and lights by name and draws their first picture. Call it once the
+   * models are in, and again after `dispose` when one changes later.
+   */
   attach(): void {
     const monitor = this.scene.getObjectByName(MESH.monitorScreen)
     const oled = this.scene.getObjectByName(MESH.healthOledScreen)

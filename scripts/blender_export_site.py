@@ -30,7 +30,7 @@ TOOLS = ("BREADBOARD", "DEV_BOARD", "MULTIMETER", "SOLDER_SPOOL")
 # parented to it. The brightness makes up for the site's dimmer lights.
 MODELS = {
     "desk": (
-        ("lightmap_room", 2048, 0.45, 0.4, 1.2, 0.92, ("ROOM",)),
+        ("lightmap_room", 1024, 0.45, 0.4, 1.2, 0.92, ("ROOM",)),
         ("lightmap_desk", 2048, 0.14, 0.35, 1.0, 0.62, ("ZONE_NORTH", "ZONE_SOUTH", "HARDWARE_BENCH", "INSTRUMENT_SHELF", *TOOLS)),
     ),
     "rack": (("rack", 1024, 0.16, 0.45, 1.25, 0.6, ("SERVER_RACK",)),),

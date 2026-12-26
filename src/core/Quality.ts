@@ -4,30 +4,46 @@ export type FlatReason = 'no-webgl2' | 'software-rendering' | 'data-saver' | 'lo
 
 const LOW_MEMORY_GB = 2
 
-/**
- * Why this device should open on the 2D profile instead of the 3D scene, if it should.
- * All but `no-webgl2` are defaults only: the visitor can still ask for the scene.
- */
-export function reasonForFlatPage(): FlatReason | null {
+export interface DeviceCheck {
+  /**
+   * Why this device should open on the 2D profile instead of the 3D scene, if it should.
+   * All but `no-webgl2` are defaults only: the visitor can still ask for the scene.
+   */
+  flatReason: FlatReason | null
+  /** The context the check opened, for the scene to draw with. Opening one is slow. */
+  context: WebGL2RenderingContext | null
+}
+
+export function checkDevice(): DeviceCheck {
   const device = navigator as Navigator & {
     connection?: { saveData?: boolean }
     /** Gigabytes, rounded down. Only some browsers report it. */
     deviceMemory?: number
   }
-  if (!canUseWebgl2(false)) return 'no-webgl2'
-  if (!canUseWebgl2(true)) return 'software-rendering'
-  if (device.connection?.saveData) return 'data-saver'
-  if (device.deviceMemory !== undefined && device.deviceMemory <= LOW_MEMORY_GB) return 'low-memory'
-  return null
+  if (device.connection?.saveData) return flat('data-saver')
+  if (device.deviceMemory !== undefined && device.deviceMemory <= LOW_MEMORY_GB) return flat('low-memory')
+  const context = openContext(true)
+  return context ? { flatReason: null, context } : flat('software-rendering')
+}
+
+/** Still needs WebGL 2 for the visitor to be offered the scene at all. */
+function flat(reason: FlatReason): DeviceCheck {
+  const context = openContext(false)
+  context?.getExtension('WEBGL_lose_context')?.loseContext()
+  return { flatReason: context ? reason : 'no-webgl2', context: null }
 }
 
 /** `hardware` refuses a context the browser would have to draw on the processor. */
-function canUseWebgl2(hardware: boolean): boolean {
-  const context = document
-    .createElement('canvas')
-    .getContext('webgl2', { failIfMajorPerformanceCaveat: hardware })
-  context?.getExtension('WEBGL_lose_context')?.loseContext()
-  return context !== null
+function openContext(hardware: boolean): WebGL2RenderingContext | null {
+  return document.createElement('canvas').getContext('webgl2', {
+    // What three.js asks for, since it takes this context over.
+    alpha: true,
+    depth: true,
+    stencil: false,
+    antialias: true,
+    powerPreference: 'high-performance',
+    failIfMajorPerformanceCaveat: hardware,
+  })
 }
 
 /** PRD 00: below this over the first two seconds, quality drops. */

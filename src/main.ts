@@ -13,7 +13,8 @@ import { AppStateMachine, isProfileState } from './core/AppStateMachine'
 import { EventBus } from './core/EventBus'
 import { watchMotionPreference } from './core/motionPreference'
 import { ProfileHandoff } from './core/ProfileHandoff'
-import { reasonForFlatPage } from './core/Quality'
+import { checkDevice } from './core/Quality'
+import { yieldToMain } from './core/yieldToMain'
 import { i18n } from './i18n/I18nManager'
 import { HotspotManager } from './ui/HotspotManager'
 import { createLanguageSwitcher } from './ui/LanguageSwitcher'
@@ -61,6 +62,7 @@ function bootstrap(): () => void {
   let disposed = false
   let sceneStarted = false
   let revealTimer = 0
+  let context: WebGL2RenderingContext | null = null
 
   bus.on('scene:ready', () => {
     if (machine.current === 'LOADING') machine.transition('INTRO')
@@ -87,15 +89,16 @@ function bootstrap(): () => void {
     sceneStarted = true
 
     const [{ SceneManager }, { ScrollController }] = modules
-    const scene = SceneManager.create(container, bus)
+    const scene = SceneManager.create(container, bus, context)
+    context = null
     if (!scene) return
     cleanups.push(() => scene.dispose())
     const hotspots = new HotspotManager(container, bus)
     cleanups.push(() => hotspots.dispose())
     // Announced once at startup, before the scene existed to hear it.
     cleanups.push(watchMotionPreference(bus))
-    scene.start()
-    // The greybox is ready; hold the cover a little for the real models.
+    // Nothing is drawn behind the cover: the greybox would only cost time before the models
+    // replace it. On a slow connection it is shown after a while and they join it.
     await Promise.race([
       scene.loadModels(),
       new Promise<void>((resolve) => {
@@ -103,7 +106,9 @@ function bootstrap(): () => void {
       }),
     ])
     window.clearTimeout(revealTimer)
+    await scene.prepare()
     if (disposed) return
+    scene.start()
     // After start(), so a reload partway down the page syncs from INTRO.
     const scroll = new ScrollController(track, bus)
     cleanups.push(() => scroll.dispose())
@@ -127,10 +132,15 @@ function bootstrap(): () => void {
     if (!sceneStarted) void startScene()
   })
 
-  const flatReason = reasonForFlatPage()
-  if (flatReason === 'no-webgl2') bus.emit('scene:unavailable', { reason: flatReason })
-  else if (flatReason) bus.emit('portfolio:skip-to-elegant')
-  else void startScene()
+  // The cover and Skip are painted before the slower check for WebGL.
+  void yieldToMain().then(() => {
+    if (disposed) return
+    const device = checkDevice()
+    context = device.context
+    if (device.flatReason === 'no-webgl2') bus.emit('scene:unavailable', { reason: device.flatReason })
+    else if (device.flatReason) bus.emit('portfolio:skip-to-elegant')
+    else void startScene()
+  })
 
   return () => {
     disposed = true

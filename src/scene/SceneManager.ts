@@ -1,17 +1,21 @@
 import models from 'virtual:models'
 import {
   ACESFilmicToneMapping,
+  CanvasTexture,
   Color,
+  Mesh,
   Scene,
   SRGBColorSpace,
+  Texture,
   Vector2,
   WebGLRenderer,
 } from 'three'
-import type { Group, Object3D } from 'three'
+import type { Group, Material, Object3D } from 'three'
 import { isProfileState } from '../core/AppStateMachine'
 import type { EventBus } from '../core/EventBus'
 import { FrameMonitor } from '../core/Quality'
 import type { QualityTier } from '../core/Quality'
+import { yieldToMain } from '../core/yieldToMain'
 import { i18n } from '../i18n/I18nManager'
 import type { AssetLoader } from './AssetLoader'
 import { samplePose } from './cameraKeyframes'
@@ -31,6 +35,8 @@ const BACKGROUND = 0x0e0f11
 const MAX_DPR_DESKTOP = 2
 const MAX_DPR_MOBILE = 1.5
 const MAX_DPR_LOW = 1
+/** Preparing is only an optimisation, so a driver that never reports back cannot hold the page. */
+const PREPARE_LIMIT_MS = 4000
 
 type PauseReason = 'hidden' | 'profile' | 'context-lost'
 
@@ -60,11 +66,19 @@ export class SceneManager {
   private started = false
   private disposed = false
 
-  /** Returns null, after emitting `scene:unavailable`, when WebGL cannot start. */
-  static create(container: HTMLElement, bus: EventBus): SceneManager | null {
+  /**
+   * Returns null, after emitting `scene:unavailable`, when WebGL cannot start. An open
+   * `context` is used instead of making another.
+   */
+  static create(
+    container: HTMLElement,
+    bus: EventBus,
+    context: WebGL2RenderingContext | null = null,
+  ): SceneManager | null {
     let renderer: WebGLRenderer
     try {
-      renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+      const ready = context && !context.isContextLost() ? { context, canvas: context.canvas } : {}
+      renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance', ...ready })
     } catch (error) {
       bus.emit('scene:unavailable', {
         reason: error instanceof Error ? error.message : String(error),
@@ -90,6 +104,8 @@ export class SceneManager {
     this.lights = createLightRig(BACKGROUND)
     this.scene.background = new Color(BACKGROUND)
     this.scene.fog = this.lights.fog
+    // `render` updates the matrices itself, because the hotspots need them first.
+    this.scene.matrixWorldAutoUpdate = false
     this.scene.add(this.rig.pivot, this.lights.group, createGreybox())
     this.scene.updateMatrixWorld(true)
     validateSceneContracts(this.scene)
@@ -181,6 +197,8 @@ export class SceneManager {
             received += piece
             count(piece)
           })
+          // On screen already, so its shaders have to be ready before it appears.
+          if (this.started) await this.prepare(model)
           if (this.disposed) disposeObject(model)
           else this.install(name, model)
         } catch (error) {
@@ -196,9 +214,45 @@ export class SceneManager {
     this.checkFrameRate()
   }
 
+  /**
+   * Compiles shaders and sends images to the GPU in small steps, so the first frame that
+   * shows them does not freeze the page. The page stays usable meanwhile.
+   */
+  async prepare(target: Object3D = this.scene): Promise<void> {
+    if (this.disposed) return
+    if (target === this.scene && !this.started) {
+      this.live.attach()
+      await yieldToMain()
+      if (this.disposed) return
+    }
+    const compiled = this.renderer.compileAsync(target, this.rig.camera, this.scene)
+    await Promise.race([compiled, new Promise((resolve) => setTimeout(resolve, PREPARE_LIMIT_MS))])
+    for (const texture of texturesIn(target)) {
+      await yieldToMain()
+      if (this.disposed) return
+      this.renderer.initTexture(texture)
+    }
+    await this.waitForGpu()
+  }
+
+  /** The next question to the GPU would block the page until it has taken in the images. */
+  private async waitForGpu(): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!fence) return
+    gl.flush()
+    const deadline = performance.now() + PREPARE_LIMIT_MS
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      if (this.disposed || gl.isContextLost()) return
+    } while (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < deadline)
+    gl.deleteSync(fence)
+  }
+
   start(): void {
     if (this.started || this.disposed) return
     this.started = true
+    if (!this.live.attached) this.live.attach()
     this.render()
     this.updateLoop()
     this.bus.emit('scene:ready')
@@ -273,7 +327,7 @@ export class SceneManager {
     }
     this.scene.updateMatrixWorld(true)
     validateSceneContracts(this.scene)
-    this.live.attach()
+    if (this.started) this.live.attach()
     this.screen = this.measureMonitor()
     this.followScroll()
   }
@@ -363,4 +417,19 @@ export class SceneManager {
     // Resizing clears the canvas; redraw now so it never flashes empty.
     if (this.started) this.render()
   }
+}
+
+/** Images the materials below `root` use. Canvas screens are drawn later and left out. */
+function texturesIn(root: Object3D): Set<Texture> {
+  const textures = new Set<Texture>()
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return
+    const materials = (Array.isArray(object.material) ? object.material : [object.material]) as Material[]
+    for (const material of materials) {
+      for (const value of Object.values(material)) {
+        if (value instanceof Texture && !(value instanceof CanvasTexture)) textures.add(value)
+      }
+    }
+  })
+  return textures
 }
