@@ -58,12 +58,16 @@
 }
 
 /*
- * System Latin fonts sit ahead of the CJK ones in the mono and serif stacks.
- * Otherwise text waiting on a download would borrow the CJK font's Latin glyphs.
+ * System Latin fonts sit ahead of the CJK ones in the mono and serif stacks. Otherwise
+ * text waiting on a download would borrow the CJK font's Latin glyphs.
+ *
+ * Most Windows machines have SimSun as their only Chinese serif, which turns thin and
+ * jagged at heading sizes, so YaHei comes before it.
  */
 :root {
   --font-mono: 'JetBrains Mono', Consolas, Menlo, 'PingFang SC', 'Microsoft YaHei', monospace;
-  --font-serif: 'Playfair Display', Georgia, 'Songti SC', 'STSong', 'SimSun', serif;
+  --font-serif: 'Playfair Display', Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC',
+    'Microsoft YaHei', 'STSong', 'SimSun', serif;
   --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
     'WenQuanYi Micro Hei', sans-serif;
 }

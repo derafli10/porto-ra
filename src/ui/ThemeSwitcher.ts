@@ -1,6 +1,7 @@
 import type { EventBus } from '../core/EventBus'
 import type { Theme } from '../core/theme'
 import { element } from './dom'
+import { label, labelAttribute } from './text'
 
 /** A native button with switch semantics, so Enter and Space work without extra code. */
 export class ThemeSwitcher {
@@ -12,14 +13,11 @@ export class ThemeSwitcher {
     this.bus = bus
     this.button.type = 'button'
     this.button.setAttribute('role', 'switch')
-    this.button.setAttribute('aria-label', 'Elegant theme')
-    for (const [theme, text] of [
-      ['evil', 'Evil'],
-      ['elegant', 'Elegant'],
-    ] as const) {
-      const label = element('span', 'theme-switch__label', text)
-      label.dataset.option = theme
-      this.button.append(label)
+    labelAttribute(this.button, 'aria-label', 'theme.label')
+    for (const theme of ['evil', 'elegant'] as const) {
+      const name = label('span', 'theme-switch__label', `theme.${theme}`)
+      name.dataset.option = theme
+      this.button.append(name)
       if (theme === 'evil') this.button.append(element('span', 'theme-switch__track'))
     }
     this.button.addEventListener('click', this.toggle)

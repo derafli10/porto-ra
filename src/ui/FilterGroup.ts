@@ -1,8 +1,11 @@
+import { i18n } from '../i18n/I18nManager'
+import type { TextKey } from '../i18n/I18nManager'
 import { element } from './dom'
+import { appendText, labelAttribute } from './text'
 
 export interface FilterOption<T extends string> {
   value: T | 'all'
-  label: string
+  label: () => string
 }
 
 const MOVE_MS = 200
@@ -12,31 +15,34 @@ export class FilterGroup<T extends string> {
   readonly root = element('div', 'filter')
   private readonly buttons = new Map<T | 'all', HTMLButtonElement>()
   private readonly count = element('p', 'filter__count')
+  private readonly countText = document.createTextNode('')
   private readonly items: ReadonlyArray<{ node: HTMLElement; value: T }>
-  private readonly noun: readonly [one: string, many: string]
+  private readonly noun: readonly [one: TextKey, many: TextKey]
 
   constructor(
-    label: string,
+    label: TextKey,
     options: readonly FilterOption<T>[],
     items: ReadonlyArray<{ node: HTMLElement; value: T }>,
-    noun: readonly [one: string, many: string],
+    noun: readonly [one: TextKey, many: TextKey],
   ) {
     this.items = items
     this.noun = noun
     const group = element('div', 'filter__group')
     group.setAttribute('role', 'group')
-    group.setAttribute('aria-label', label)
+    labelAttribute(group, 'aria-label', label)
     for (const option of options) {
-      const button = element('button', 'filter__button', option.label)
+      const button = element('button', 'filter__button')
+      appendText(button, option.label)
       button.type = 'button'
       button.addEventListener('click', () => this.apply(option.value))
       this.buttons.set(option.value, button)
       group.append(button)
     }
     this.count.setAttribute('role', 'status')
+    this.count.append(this.countText)
+    i18n.bindText(this.countText, this.describeCount)
     this.root.append(group, this.count)
     this.markActive('all')
-    this.updateCount()
   }
 
   private apply(value: T | 'all'): void {
@@ -49,7 +55,7 @@ export class FilterGroup<T extends string> {
         .map(({ node }) => [node, node.getBoundingClientRect().top]),
     )
     for (const item of this.items) item.node.hidden = value !== 'all' && item.value !== value
-    this.updateCount()
+    this.countText.data = this.describeCount()
     if (reduced) return
 
     // Survivors slide from where they were; newcomers fade in. All reads, then all writes.
@@ -75,8 +81,8 @@ export class FilterGroup<T extends string> {
     }
   }
 
-  private updateCount(): void {
-    const shown = this.items.filter(({ node }) => !node.hidden).length
-    this.count.textContent = `${shown} ${this.noun[shown === 1 ? 0 : 1]}`
+  private readonly describeCount = (): string => {
+    const count = this.items.filter(({ node }) => !node.hidden).length
+    return i18n.t(this.noun[count === 1 ? 0 : 1], { count })
   }
 }

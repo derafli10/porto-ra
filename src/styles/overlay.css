@@ -42,3 +42,12 @@
   background: var(--bg-primary);
   pointer-events: none;
 }
+
+/* Chinese fills its line box, so it needs more air between lines. */
+:lang(zh) .profile {
+  line-height: 1.75;
+}
+
+:lang(zh) :is(.profile__section-title, .card__title, .case__title, .education__program) {
+  line-height: 1.4;
+}

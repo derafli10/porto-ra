@@ -322,9 +322,10 @@
 
 .record__cell {
   display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1.2fr);
   gap: 12px;
   padding: 4px 0;
+  overflow-wrap: anywhere;
 }
 
 .record__cell::before {

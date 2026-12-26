@@ -1,4 +1,5 @@
 import type { AppState } from './AppStateMachine'
+import type { LangCode } from '../data/localized'
 import type { FeaturedId } from '../data/portfolio-types'
 import type { HotspotId } from './hotspots'
 import type { Theme } from './theme'
@@ -11,6 +12,8 @@ export interface AppEvents {
   /** Normalized position on the scroll track, 0 to 1. */
   'scroll:progress': { progress: number }
   'motion:change': { reduced: boolean }
+  /** Page text has already changed; for whatever draws or measures its own. */
+  'lang:change': { lang: LangCode }
   /** Where a 3D anchor lands on screen, in CSS pixels from the top left. */
   'hotspot:project': { id: HotspotId; x: number; y: number; visible: boolean }
   'portfolio:skip-to-elegant': undefined

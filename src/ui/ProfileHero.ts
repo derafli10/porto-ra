@@ -1,8 +1,9 @@
 import type { Theme } from '../core/theme'
-import { localize } from '../data/localized'
 import { HERO } from '../data/portfolio-data'
 import { CorruptPhotoCanvas } from '../fx/CorruptPhotoCanvas'
+import { i18n } from '../i18n/I18nManager'
 import { element } from './dom'
+import { content, label } from './text'
 
 /** Slow enough to read, and to keep the text from flickering. */
 const READOUT_MS = 400
@@ -15,7 +16,7 @@ export class ProfileHero {
   readonly portrait: CorruptPhotoCanvas
 
   private readonly reading = element('span', 'portrait__value', '100%')
-  private readonly restored = element('p', 'portrait__restored', 'ACCESS RESTORED')
+  private readonly restored = label('p', 'portrait__restored', 'hero.restored')
   private readAt = -Infinity
 
   constructor(actions: { explore: () => void; restore: () => void }) {
@@ -23,8 +24,8 @@ export class ProfileHero {
     const text = element('div', 'hero__text')
     text.append(
       this.heading,
-      element('p', 'hero__role', localize(HERO.role)),
-      element('p', 'hero__study', localize(HERO.study)),
+      content('p', 'hero__role', HERO.role),
+      content('p', 'hero__study', HERO.study),
       this.createCopy('evil', actions),
       this.createCopy('elegant', actions),
     )
@@ -32,7 +33,7 @@ export class ProfileHero {
     const figure = element('div', 'portrait')
     const frame = element('div', 'portrait__frame')
     const image = element('img', 'portrait__photo')
-    image.alt = localize(HERO.portrait.alt)
+    i18n.bindAttribute(image, 'alt', () => i18n.localize(HERO.portrait.alt))
     image.width = HERO.portrait.width
     image.height = HERO.portrait.height
     image.decoding = 'async'
@@ -45,7 +46,7 @@ export class ProfileHero {
     frame.append(this.restored)
 
     // The real strength of the effect, so it is decoration a screen reader can skip.
-    const readout = element('p', 'portrait__readout', 'Signal ')
+    const readout = label('p', 'portrait__readout', 'hero.signal')
     readout.setAttribute('aria-hidden', 'true')
     readout.append(this.reading)
     figure.append(frame, readout)
@@ -84,18 +85,18 @@ export class ProfileHero {
     const copy = HERO.copy[theme]
     const block = element('div', 'hero__copy')
     block.dataset.for = theme
-    block.append(element('p', 'hero__intro', localize(copy.intro)))
+    block.append(content('p', 'hero__intro', copy.intro))
     if (copy.log) {
       const log = element('dl', 'hero__log')
       for (const [name, value] of copy.log) {
         const row = element('div', 'hero__log-row')
-        row.append(element('dt', '', name), element('dd', '', value))
+        row.append(element('dt', '', name), content('dd', '', value))
         log.append(row)
       }
       block.append(log)
     }
     const actions = element('div', 'hero__actions')
-    const primary = element('button', 'button button--primary', localize(copy.explore))
+    const primary = content('button', 'button button--primary', copy.explore)
     primary.type = 'button'
     primary.addEventListener('click', explore)
     actions.append(primary)
@@ -105,12 +106,12 @@ export class ProfileHero {
       button.addEventListener('click', restore)
       actions.append(button)
     } else if (HERO.cvUrl) {
-      const cv = element('a', 'button', 'Download CV (PDF)')
+      const cv = label('a', 'button', 'hero.cv')
       cv.href = HERO.cvUrl
       cv.download = ''
       actions.append(cv)
     }
-    block.append(actions, element('p', 'hero__status', localize(copy.status)))
+    block.append(actions, content('p', 'hero__status', copy.status))
     return block
   }
 

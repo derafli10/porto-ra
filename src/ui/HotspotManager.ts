@@ -2,9 +2,9 @@ import type { EventBus } from '../core/EventBus'
 import type { AppEvents } from '../core/events'
 import type { HotspotId } from '../core/hotspots'
 import { HOTSPOT_CONTENT } from '../data/hotspots'
-import { localize } from '../data/localized'
 import { findFeatured } from '../data/portfolio-data'
 import { element } from './dom'
+import { content as textOf, label } from './text'
 
 /** Preferred length of the line between object and card, and the shortest that reads. */
 const LEADER = 48
@@ -27,7 +27,7 @@ export class HotspotManager {
   private readonly bus: EventBus
   private readonly layer = element('div', 'hotspots')
   private readonly cards: Readonly<Record<HotspotId, Card>>
-  private readonly unsubscribe: () => void
+  private readonly unsubscribers: ReadonlyArray<() => void>
   private viewport = { width: 0, height: 0 }
 
   constructor(container: HTMLElement, bus: EventBus) {
@@ -35,12 +35,16 @@ export class HotspotManager {
     this.cards = { homelab: this.createCard('homelab'), stm32: this.createCard('stm32') }
     container.append(this.layer)
     this.measureViewport()
-    this.unsubscribe = bus.on('hotspot:project', this.handleProject)
+    this.unsubscribers = [
+      bus.on('hotspot:project', this.handleProject),
+      // Another language changes the size of the card.
+      bus.on('lang:change', () => this.handleResize()),
+    ]
     window.addEventListener('resize', this.handleResize)
   }
 
   dispose(): void {
-    this.unsubscribe()
+    for (const unsubscribe of this.unsubscribers) unsubscribe()
     window.removeEventListener('resize', this.handleResize)
     this.layer.remove()
   }
@@ -54,7 +58,7 @@ export class HotspotManager {
     const leader = element('span', 'hotspot__leader')
     leader.setAttribute('aria-hidden', 'true')
 
-    const title = element('h2', 'hotspot__title', localize(content.title))
+    const title = textOf('h2', 'hotspot__title', content.title)
     title.id = `hotspot-${id}-title`
     root.setAttribute('aria-labelledby', title.id)
 
@@ -63,13 +67,13 @@ export class HotspotManager {
 
     const body = element('div', 'hotspot__card')
     body.append(
-      element('p', 'hotspot__label', localize(content.label)),
+      textOf('p', 'hotspot__label', content.label),
       title,
-      element('p', 'hotspot__summary', localize(content.summary)),
+      textOf('p', 'hotspot__summary', content.summary),
       tags,
     )
     if (findFeatured(content.caseStudy)) {
-      const button = element('button', 'hotspot__action', 'View case study')
+      const button = label('button', 'hotspot__action', 'case.view')
       button.type = 'button'
       button.addEventListener('click', () => {
         this.bus.emit('portfolio:open-case-study', { id: content.caseStudy })

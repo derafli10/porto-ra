@@ -8,6 +8,7 @@ import {
 } from 'three'
 import { isProfileState } from '../core/AppStateMachine'
 import type { EventBus } from '../core/EventBus'
+import { i18n } from '../i18n/I18nManager'
 import { samplePose } from './cameraKeyframes'
 import { CameraRig } from './CameraRig'
 import { MESH, validateSceneContracts } from './contracts'
@@ -73,7 +74,7 @@ export class SceneManager {
     const canvas = renderer.domElement
     canvas.className = 'scene-canvas'
     canvas.setAttribute('role', 'img')
-    canvas.setAttribute('aria-label', '3D view of an engineering workspace')
+    i18n.bindAttribute(canvas, 'aria-label', () => i18n.t('hud.scene'))
     container.append(canvas)
 
     this.lights = createLightRig(BACKGROUND)
@@ -98,6 +99,7 @@ export class SceneManager {
         this.progress = progress
         this.followScroll()
       }),
+      bus.on('lang:change', () => this.live.relabel()),
       bus.on('motion:change', ({ reduced }) => {
         this.reducedMotion = reduced
         this.followScroll()

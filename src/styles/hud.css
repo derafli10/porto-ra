@@ -141,11 +141,55 @@
   }
 }
 
-.skip {
+/* Skip comes first in the page and sits at the edge; languages are beside it. */
+.hud {
   position: fixed;
   top: 16px;
   right: 16px;
   z-index: var(--z-hud);
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+
+.lang {
+  display: flex;
+}
+
+.lang__button {
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -1px;
+  padding: 0 8px;
+  border: 1px solid var(--lang-border, var(--color-line));
+  background: var(--lang-bg, var(--color-panel));
+  color: var(--lang-text, var(--color-text));
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.lang__button:last-child {
+  margin-right: 0;
+}
+
+.lang__button:hover {
+  position: relative;
+  border-color: var(--lang-text, var(--color-text));
+}
+
+.lang__button[aria-pressed='true'] {
+  background: var(--lang-text, var(--color-text));
+  color: var(--lang-bg, var(--color-panel));
+}
+
+.lang__button:focus-visible {
+  position: relative;
+  outline: 2px solid var(--lang-text, var(--color-text));
+  outline-offset: 2px;
+}
+
+.skip {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--color-line);

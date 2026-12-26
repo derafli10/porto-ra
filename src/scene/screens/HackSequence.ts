@@ -1,3 +1,6 @@
+import { i18n } from '../../i18n/I18nManager'
+import type { TextKey } from '../../i18n/I18nManager'
+
 /**
  * S4: a simulated firmware fault on the bench unit, drawn as a function of scroll
  * progress. Nothing here runs on a timer, so scrolling back undoes it exactly.
@@ -35,31 +38,33 @@ const COLOR = {
 } as const
 
 const FAULTS = [
-  { x: 250, y: 170, code: 'ERR_UART_OVERFLOW', detail: 'uart2 rx full, 512 bytes dropped' },
-  { x: 470, y: 400, code: 'MEM_DUMP @ 0x08004A1C', detail: 'writing 4 KB to flash sector 11' },
-  { x: 690, y: 630, code: 'ROOT_OVERRIDE_ACTIVE', detail: 'debug port open on the STM32 unit' },
+  { x: 250, y: 170, code: 'ERR_UART_OVERFLOW', detail: 's4.uart' },
+  { x: 470, y: 400, code: 'MEM_DUMP @ 0x08004A1C', detail: 's4.dump' },
+  { x: 690, y: 630, code: 'ROOT_OVERRIDE_ACTIVE', detail: 's4.root' },
 ] as const
 const FAULT_SIZE = { w: 900, h: 250 }
 
 type Tone = 'text' | 'muted' | 'signal'
-type ConsoleLine = readonly (readonly [column: number, tone: Tone, text: string])[]
+/** Register dumps and codes are plain strings; `key` marks what gets translated. */
+type ConsoleText = string | { key: TextKey }
+type ConsoleLine = readonly (readonly [column: number, tone: Tone, text: ConsoleText])[]
 
 /** Columns are characters. The opcode at the faulting address is picked out in red. */
 const CONSOLE: readonly ConsoleLine[] = [
   [[0, 'signal', 'HardFault'], [11, 'text', 'pc 08004A1C   lr 0800312B   psr 21000000']],
-  [[0, 'muted', 'status'], [11, 'text', 'CFSR 00008200   HFSR 40000000   BFAR 20030000']],
+  [[0, 'muted', { key: 's4.status' }], [11, 'text', 'CFSR 00008200   HFSR 40000000   BFAR 20030000']],
   [],
   [[0, 'muted', '08004A00'], [11, 'text', '70 B5 04 46 0D 46 00 28 08 D0 21 68 4A 68 92 07']],
   [[0, 'muted', '08004A10'], [11, 'text', '04 D5 60 68 29 46 FF F7 C2 FE 01 E0'], [47, 'signal', '28 60'], [53, 'text', '70 BD']],
   [[0, 'muted', '08004A20'], [11, 'text', '00 20 70 BD 10 B5 06 4C 23 68 9B 06 FC D5 A0 60']],
   [[0, 'muted', '08004A30'], [11, 'text', '23 68 5B 06 FC D5 E0 68 10 BD 00 BF 00 44 00 40']],
   [],
-  [[0, 'muted', '0.000'], [11, 'text', 'core halted, fault captured']],
-  [[0, 'muted', '0.012'], [11, 'text', 'uart2: overflow, 512 bytes dropped']],
-  [[0, 'muted', '0.019'], [11, 'text', 'boot: debug override accepted']],
-  [[0, 'muted', '0.027'], [11, 'text', 'operator: Rafliza Ardiansa']],
+  [[0, 'muted', '0.000'], [11, 'text', { key: 's4.halted' }]],
+  [[0, 'muted', '0.012'], [11, 'text', { key: 's4.overflow' }]],
+  [[0, 'muted', '0.019'], [11, 'text', { key: 's4.override' }]],
+  [[0, 'muted', '0.027'], [11, 'text', { key: 's4.operator' }]],
   [[0, 'muted', '0.031'], [11, 'signal', 'ROOT_OVERRIDE // HARDWARE_DEBUG_ACTIVE']],
-  [[0, 'muted', '0.040'], [11, 'text', 'loading profile']],
+  [[0, 'muted', '0.040'], [11, 'text', { key: 's4.loading' }]],
 ]
 
 export function hackStep(progress: number, reducedMotion: boolean): HackStep {
@@ -117,13 +122,13 @@ export function drawFaults(ctx: Ctx, count: number, font: FontFor): void {
     ctx.textBaseline = 'alphabetic'
     ctx.font = font(28)
     ctx.fillStyle = COLOR.muted
-    ctx.fillText('STM32F4 fault', x + 36, y + 62)
+    ctx.fillText(i18n.t('s4.source'), x + 36, y + 62)
     ctx.font = font(50, 600)
     ctx.fillStyle = COLOR.text
     ctx.fillText(code, x + 36, y + 136)
     ctx.font = font(32)
     ctx.fillStyle = COLOR.muted
-    ctx.fillText(detail, x + 36, y + 198)
+    ctx.fillText(i18n.t(detail), x + 36, y + 198)
   }
   drawBadge(ctx, font)
 }
@@ -163,7 +168,8 @@ export function drawConsole(ctx: Ctx, lines: number, aspect: number, font: FontF
   for (const [index, line] of CONSOLE.slice(0, lines).entries()) {
     for (const [at, tone, text] of line) {
       ctx.fillStyle = COLOR[tone]
-      ctx.fillText(text, left + at * column, top + index * lineHeight)
+      const shown = typeof text === 'string' ? text : i18n.t(text.key)
+      ctx.fillText(shown, left + at * column, top + index * lineHeight)
     }
   }
   // A solid block cursor. It moves with the text and never blinks.
@@ -189,5 +195,5 @@ function drawBadge(ctx: Ctx, font: FontFor, width = WIDTH, height = HEIGHT): voi
   ctx.font = font(28)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText('SIMULATION // VISUAL DEMO', box.x + box.w / 2, box.y + 40)
+  ctx.fillText(i18n.t('s4.badge'), box.x + box.w / 2, box.y + 40)
 }

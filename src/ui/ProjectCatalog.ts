@@ -1,10 +1,11 @@
-import { localize } from '../data/localized'
 import { ARCHIVE_PROJECTS, CATEGORY_LABELS } from '../data/portfolio-data'
 import type { ArchiveProject, ProjectCategory } from '../data/portfolio-types'
+import { i18n } from '../i18n/I18nManager'
 import { element } from './dom'
 import { FilterGroup } from './FilterGroup'
 import type { FilterOption } from './FilterGroup'
 import { draftTag, projectLinks, stackList } from './projectParts'
+import { content, label } from './text'
 
 const CATEGORIES: readonly ProjectCategory[] = [
   'software-fullstack',
@@ -18,7 +19,7 @@ export function createProjectCatalog(): HTMLElement | null {
   const section = element('section', 'profile__section')
   section.id = 'projects'
   section.setAttribute('aria-labelledby', 'projects-title')
-  const title = element('h2', 'profile__section-title', 'All projects')
+  const title = label('h2', 'profile__section-title', 'project.title')
   title.id = 'projects-title'
 
   const items = ARCHIVE_PROJECTS.map((project) => ({
@@ -28,10 +29,13 @@ export function createProjectCatalog(): HTMLElement | null {
   const list = element('ul', 'entries')
   list.append(...items.map(({ node }) => node))
   const options: FilterOption<ProjectCategory>[] = [
-    { value: 'all', label: 'All' },
-    ...CATEGORIES.map((value) => ({ value, label: localize(CATEGORY_LABELS[value]) })),
+    { value: 'all', label: () => i18n.t('filter.all') },
+    ...CATEGORIES.map((value) => ({ value, label: () => i18n.localize(CATEGORY_LABELS[value]) })),
   ]
-  const filter = new FilterGroup('Filter projects by category', options, items, ['project', 'projects'])
+  const filter = new FilterGroup('filter.projects', options, items, [
+    'count.projects.one',
+    'count.projects.other',
+  ])
   section.append(title, filter.root, list)
   return section
 }
@@ -39,13 +43,13 @@ export function createProjectCatalog(): HTMLElement | null {
 function createEntry(project: ArchiveProject): HTMLElement {
   const item = element('li', 'entry')
   const main = element('div', 'entry__main')
-  const heading = element('h3', 'entry__title', localize(project.title))
+  const heading = content('h3', 'entry__title', project.title)
   if (project.draft) heading.append(draftTag())
-  main.append(heading, element('p', 'entry__summary', localize(project.summary)))
+  main.append(heading, content('p', 'entry__summary', project.summary))
   item.append(
     element('p', 'entry__year', project.year),
     main,
-    element('p', 'entry__category', localize(CATEGORY_LABELS[project.category])),
+    content('p', 'entry__category', CATEGORY_LABELS[project.category]),
     stackList(project.stack),
   )
   const links = projectLinks(project)

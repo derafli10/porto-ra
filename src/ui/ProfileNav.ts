@@ -1,10 +1,12 @@
-import { localize } from '../data/localized'
 import { HERO } from '../data/portfolio-data'
+import type { TextKey } from '../i18n/I18nManager'
 import { element } from './dom'
+import { createLanguageSwitcher } from './LanguageSwitcher'
+import { content, label as labelled, labelAttribute } from './text'
 
 export interface NavTarget {
   section: HTMLElement
-  label: string
+  label: TextKey
 }
 
 /**
@@ -22,10 +24,10 @@ export function createProfileNav(
   menu.popover = 'auto'
 
   const nav = element('nav', 'nav__sections')
-  nav.setAttribute('aria-label', 'Profile sections')
+  labelAttribute(nav, 'aria-label', 'nav.label')
   const list = element('ul', 'nav__list')
   for (const { section, label } of targets) {
-    const link = element('a', 'nav__link', label)
+    const link = labelled('a', 'nav__link', label)
     link.href = `#${section.id}`
     link.addEventListener('click', (event) => {
       event.preventDefault()
@@ -37,23 +39,23 @@ export function createProfileNav(
     list.append(item)
   }
   nav.append(list)
-  menu.append(nav, back)
+  menu.append(nav, back, createLanguageSwitcher())
 
-  const toggle = element('button', 'nav__toggle', 'Menu')
+  const toggle = labelled('button', 'nav__toggle', 'nav.menu')
   toggle.type = 'button'
   toggle.popoverTargetElement = menu
 
   const controls = element('div', 'nav__controls')
   controls.append(themeSwitch)
   if (HERO.cvUrl) {
-    const cv = element('a', 'nav__cv', 'CV')
+    const cv = labelled('a', 'nav__cv', 'hero.cvShort')
     cv.href = HERO.cvUrl
     cv.download = ''
-    cv.setAttribute('aria-label', 'Download CV (PDF)')
+    labelAttribute(cv, 'aria-label', 'hero.cv')
     controls.append(cv)
   }
   controls.append(toggle, menu)
-  header.append(element('p', 'nav__brand', localize(HERO.brand)), controls)
+  header.append(content('p', 'nav__brand', HERO.brand), controls)
   return header
 }
 

@@ -62,6 +62,11 @@ export class LiveProps {
     this.leds.update(time, reducedMotion)
   }
 
+  /** Redraws the screens that show words, the next time they are in view. */
+  relabel(): void {
+    this.desktop?.invalidate()
+  }
+
   dispose(): void {
     this.desktop?.dispose()
     this.oled?.dispose()

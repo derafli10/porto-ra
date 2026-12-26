@@ -1,4 +1,6 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three'
+import { i18n } from '../../i18n/I18nManager'
+import type { TextKey } from '../../i18n/I18nManager'
 import { CanvasScreen } from './CanvasScreen'
 import type { ScreenFrame } from './CanvasScreen'
 import { drawConsole, drawFaults, drawTear, hackStep } from './HackSequence'
@@ -26,24 +28,25 @@ const BOARD = { x: 1340, y: 672, w: 508, h: 256 }
 const TASKBAR = { x: 560, y: 968, w: 800, h: 84 }
 const TITLE_BAR = 56
 
-const ICONS = [
-  { label: 'Projects', glyph: drawFolder },
-  { label: 'Terminal', glyph: drawPrompt },
-  { label: 'KiCad_PCB', glyph: drawChip },
-  { label: 'Homelab_SSH', glyph: drawRack },
-] as const
+/** File names stay as they are; `key` marks what gets translated. */
+const ICONS: readonly { key?: TextKey; name?: string; glyph: (ctx: Ctx, x: number, y: number) => void }[] = [
+  { key: 'os.projects', glyph: drawFolder },
+  { key: 'os.terminal', glyph: drawPrompt },
+  { name: 'KiCad_PCB', glyph: drawChip },
+  { name: 'Homelab_SSH', glyph: drawRack },
+]
 
-const BOOT_LOG = [
-  '$ picocom -b 115200 /dev/ttyACM0',
-  'Terminal ready',
-  '',
-  'boot  STM32F4 health monitor',
-  'ok    clock, watchdog',
-  'ok    i2c1: oled, temperature, co2',
-  'ok    adc1: pulse sensor',
-  'ok    uart2: 115200 8N1',
-  '',
-] as const
+const BOOT_LOG: readonly { status?: string; key?: TextKey; text?: string }[] = [
+  { text: '$ picocom -b 115200 /dev/ttyACM0' },
+  { key: 'os.ready' },
+  {},
+  { status: 'boot', key: 'os.boot' },
+  { status: 'ok', key: 'os.clock' },
+  { status: 'ok', key: 'os.i2c' },
+  { status: 'ok', key: 'os.adc' },
+  { status: 'ok', text: 'uart2: 115200 8N1' },
+  {},
+]
 const LOG_LINES = 4
 
 /** Where the pointer rests, in drawing units, and how long each leg takes. */
@@ -115,7 +118,7 @@ export class DesktopCanvas extends CanvasScreen {
     this.pointer.removeFromParent()
   }
 
-  protected override invalidate(): void {
+  override invalidate(): void {
     super.invalidate()
     this.drawBase()
   }
@@ -162,7 +165,7 @@ export class DesktopCanvas extends CanvasScreen {
     ctx.fillText(time, CLOCK.x + 36, CLOCK.y + 122)
     ctx.fillStyle = COLOR.muted
     ctx.font = this.font(34)
-    const date = now.toLocaleDateString('en-GB', {
+    const date = now.toLocaleDateString(i18n.locale, {
       weekday: 'short',
       day: '2-digit',
       month: 'short',
@@ -185,7 +188,7 @@ export class DesktopCanvas extends CanvasScreen {
       const at = new Date((this.lastSecond - age) * 1000)
       const stamp = `${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`
       ctx.fillStyle = COLOR.muted
-      ctx.fillText(reducedMotion ? 'live' : stamp, x, y)
+      ctx.fillText(reducedMotion ? i18n.t('os.live') : stamp, x, y)
       ctx.fillStyle = COLOR.text
       ctx.fillText('hr 74  24.6 C  412 ppm', x + 196, y)
       y += 54
@@ -212,7 +215,7 @@ export class DesktopCanvas extends CanvasScreen {
     drawWallpaper(ctx)
 
     ctx.textBaseline = 'alphabetic'
-    for (const [index, { label, glyph }] of ICONS.entries()) {
+    for (const [index, { key, name, glyph }] of ICONS.entries()) {
       const top = 84 + index * 208
       ctx.lineWidth = 4
       ctx.lineJoin = 'miter'
@@ -221,20 +224,21 @@ export class DesktopCanvas extends CanvasScreen {
       glyph(ctx, 160 - 44, top)
       ctx.textAlign = 'center'
       ctx.font = this.font(28)
-      ctx.fillText(label, 160, top + 134)
+      ctx.fillText(key ? i18n.t(key) : (name ?? ''), 160, top + 134)
     }
 
-    this.drawWindow(ctx, TERMINAL, 'Terminal: ttyACM0', true)
+    this.drawWindow(ctx, TERMINAL, `${i18n.t('os.terminal')}: ttyACM0`, true)
     ctx.textAlign = 'left'
     ctx.font = this.font(34)
-    for (const [index, line] of BOOT_LOG.entries()) {
+    for (const [index, { status, key, text }] of BOOT_LOG.entries()) {
       const y = TERMINAL.y + TITLE_BAR + 58 + index * 54
-      const status = /^(boot|ok) +/.exec(line)?.[0] ?? ''
-      ctx.fillStyle = COLOR.signal
-      ctx.fillText(status, TERMINAL.x + 36, y)
+      if (status) {
+        ctx.fillStyle = COLOR.signal
+        ctx.fillText(status, TERMINAL.x + 36, y)
+      }
       ctx.fillStyle = COLOR.text
-      const offset = status ? 122 : 0
-      ctx.fillText(line.slice(status.length), TERMINAL.x + 36 + offset, y)
+      const line = key ? i18n.t(key) : (text ?? '')
+      ctx.fillText(line, TERMINAL.x + 36 + (status ? 122 : 0), y)
     }
 
     drawPanel(ctx, CLOCK)
@@ -277,8 +281,8 @@ export class DesktopCanvas extends CanvasScreen {
     for (const [index, [label, value, load]] of (
       [
         ['CPU', '12%', 0.12],
-        ['Memory', '38%', 0.38],
-        ['Disk', '54%', 0.54],
+        [i18n.t('os.memory'), '38%', 0.38],
+        [i18n.t('os.disk'), '54%', 0.54],
       ] as const
     ).entries()) {
       const y = SYSTEM.y + 62 + index * 86
@@ -311,7 +315,7 @@ export class DesktopCanvas extends CanvasScreen {
     ctx.font = this.font(28)
     ctx.textAlign = 'left'
     for (const [label, x, active] of [
-      ['Terminal', TASKBAR.x + 124, true],
+      [i18n.t('os.terminal'), TASKBAR.x + 124, true],
       ['KiCad_PCB', TASKBAR.x + 326, false],
     ] as const) {
       ctx.fillStyle = active ? COLOR.text : COLOR.muted

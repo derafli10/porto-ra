@@ -13,7 +13,9 @@ import { AppStateMachine, isProfileState } from './core/AppStateMachine'
 import { EventBus } from './core/EventBus'
 import { watchMotionPreference } from './core/motionPreference'
 import { ProfileHandoff } from './core/ProfileHandoff'
+import { i18n } from './i18n/I18nManager'
 import { HotspotManager } from './ui/HotspotManager'
+import { createLanguageSwitcher } from './ui/LanguageSwitcher'
 import { ProfileOverlay } from './ui/ProfileOverlay'
 import { SkipButton } from './ui/SkipButton'
 
@@ -24,16 +26,20 @@ const loadSceneModules = () =>
 function bootstrap(): () => void {
   const container = document.querySelector<HTMLElement>('#app')
   const track = document.querySelector<HTMLElement>('#scroll-track')
+  const hud = document.querySelector<HTMLElement>('#hud')
   const skipButton = document.querySelector<HTMLButtonElement>('#skip')
-  if (!container || !track || !skipButton) {
-    throw new Error('Missing #app, #scroll-track or #skip in index.html')
+  if (!container || !track || !hud || !skipButton) {
+    throw new Error('Missing #app, #scroll-track, #hud or #skip in index.html')
   }
 
+  i18n.start()
   const bus = new EventBus()
   const machine = new AppStateMachine(bus)
   const handoff = new ProfileHandoff(bus, machine)
   const skip = new SkipButton(skipButton, bus)
-  const overlay = new ProfileOverlay(document.body, [container, skipButton], skipButton, bus)
+  const overlay = new ProfileOverlay(document.body, [container, hud], skipButton, bus)
+  const languages = createLanguageSwitcher()
+  hud.append(languages)
   const stopWatchingMotion = watchMotionPreference(bus)
   const cleanups: Array<() => void> = [
     () => bus.dispose(),
@@ -41,6 +47,8 @@ function bootstrap(): () => void {
     () => skip.dispose(),
     () => overlay.dispose(),
     stopWatchingMotion,
+    () => languages.remove(),
+    i18n.onChange((lang) => bus.emit('lang:change', { lang })),
   ]
   let disposed = false
   let sceneStarted = false

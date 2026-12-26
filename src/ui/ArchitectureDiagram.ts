@@ -1,6 +1,8 @@
-import { localize } from '../data/localized'
+import type { TermText } from '../data/localized'
 import type { ArchitectureDiagram, DiagramLink, DiagramNode } from '../data/portfolio-types'
+import { i18n } from '../i18n/I18nManager'
 import { svgElement } from './dom'
+import { appendText } from './text'
 
 /**
  * compact: titles only, for a card. wide: three lanes with labels. tall: one column for
@@ -25,21 +27,27 @@ const ARROW = 7
 export function createDiagram(
   diagram: ArchitectureDiagram,
   variant: DiagramVariant,
-  label?: string,
+  described = false,
 ): SVGSVGElement {
-  return variant === 'tall' ? drawTall(diagram, label) : drawLanes(diagram, variant, label)
+  const svg = variant === 'tall' ? drawTall(diagram) : drawLanes(diagram, variant)
+  if (described) {
+    svg.setAttribute('role', 'img')
+    i18n.bindAttribute(svg, 'aria-label', () => describeDiagram(diagram))
+  } else svg.setAttribute('aria-hidden', 'true')
+  return svg
 }
 
-function createRoot(width: number, height: number, variant: string, label?: string): SVGSVGElement {
-  const svg = svgElement('svg', {
+function createRoot(width: number, height: number, variant: string): SVGSVGElement {
+  return svgElement('svg', {
     class: `diagram diagram--${variant}`,
     viewBox: `0 0 ${width} ${height}`,
   })
-  if (label) {
-    svg.setAttribute('role', 'img')
-    svg.setAttribute('aria-label', label)
-  } else svg.setAttribute('aria-hidden', 'true')
-  return svg
+}
+
+function svgText(attributes: Record<string, string | number>, text: TermText): SVGTextElement {
+  const node = svgElement('text', attributes)
+  appendText(node, () => i18n.localize(text))
+  return node
 }
 
 function arrowRight(x: number, y: number): SVGPathElement {
@@ -56,14 +64,13 @@ function arrowDown(x: number, y: number): SVGPathElement {
   })
 }
 
-function drawBox(svg: SVGSVGElement, box: Box, node: DiagramNode, size: number, extra?: string): void {
+function drawBox(svg: SVGSVGElement, box: Box, node: DiagramNode, size: number, extra?: TermText): void {
   svg.append(
     svgElement('rect', { class: 'diagram__box', x: box.x, y: box.y, width: box.w, height: box.h }),
   )
   const middle = box.y + box.h / 2
   svg.append(
-    svgElement(
-      'text',
+    svgText(
       {
         class: 'diagram__title',
         x: box.x + 14,
@@ -75,8 +82,7 @@ function drawBox(svg: SVGSVGElement, box: Box, node: DiagramNode, size: number, 
   )
   if (extra) {
     svg.append(
-      svgElement(
-        'text',
+      svgText(
         { class: 'diagram__detail', x: box.x + 14, y: middle + 17, 'font-size': 14 },
         extra,
       ),
@@ -87,7 +93,6 @@ function drawBox(svg: SVGSVGElement, box: Box, node: DiagramNode, size: number, 
 function drawLanes(
   { lanes, nodes, links }: ArchitectureDiagram,
   variant: 'compact' | 'wide',
-  label?: string,
 ): SVGSVGElement {
   const size = variant === 'wide' ? WIDE : COMPACT
   const rows = Math.max(...nodes.map((node) => node.row)) + 1
@@ -96,7 +101,7 @@ function drawLanes(
   const drawnRows = variant === 'compact' ? Math.max(rows, COMPACT_ROWS) : rows
   const height = size.top + (drawnRows - 1) * size.pitch + size.box.h + 8
   const top = size.top + ((drawnRows - rows) * size.pitch) / 2
-  const svg = createRoot(width, height, variant, label)
+  const svg = createRoot(width, height, variant)
   const boxes = new Map<string, Box>(
     nodes.map((node) => [
       node.id,
@@ -108,7 +113,7 @@ function drawLanes(
     for (const [index, lane] of lanes.entries()) {
       const x = 1 + index * size.lane
       svg.append(
-        svgElement('text', { class: 'diagram__lane', x, y: 20, 'font-size': 15 }, localize(lane)),
+        svgText({ class: 'diagram__lane', x, y: 20, 'font-size': 15 }, lane),
         svgElement('path', { class: 'diagram__rule', d: `M${x} 34h${size.box.w}` }),
       )
     }
@@ -164,10 +169,9 @@ function drawLink(
   addLinkLabel(svg, (startX + to.x) / 2, labelY, link.label, 'middle')
 }
 
-function addLinkLabel(svg: SVGSVGElement, x: number, y: number, text: string, anchor: string): void {
+function addLinkLabel(svg: SVGSVGElement, x: number, y: number, text: TermText, anchor: string): void {
   svg.append(
-    svgElement(
-      'text',
+    svgText(
       { class: 'diagram__label', x, y, 'font-size': 14, 'text-anchor': anchor },
       text,
     ),
@@ -175,15 +179,15 @@ function addLinkLabel(svg: SVGSVGElement, x: number, y: number, text: string, an
 }
 
 /** Boxes in reading order. Neighbours join directly, the rest route along the left edge. */
-function drawTall({ lanes, nodes, links }: ArchitectureDiagram, label?: string): SVGSVGElement {
+function drawTall({ lanes, nodes, links }: ArchitectureDiagram): SVGSVGElement {
   const { width, left, boxH, gap, laneGap, track } = TALL
   const boxes = new Map<string, Box>()
-  const headings: { y: number; text: string }[] = []
+  const headings: { y: number; text: TermText }[] = []
   const ordered: DiagramNode[] = []
   let y = 0
   for (const [index, lane] of lanes.entries()) {
     y += index === 0 ? 16 : laneGap
-    headings.push({ y, text: localize(lane) })
+    headings.push({ y, text: lane })
     y += 14
     const inLane = nodes.filter((node) => node.lane === index).sort((a, b) => a.row - b.row)
     for (const [position, node] of inLane.entries()) {
@@ -194,10 +198,10 @@ function drawTall({ lanes, nodes, links }: ArchitectureDiagram, label?: string):
     }
   }
 
-  const svg = createRoot(width, y + 4, 'tall', label)
+  const svg = createRoot(width, y + 4, 'tall')
   for (const heading of headings) {
     svg.append(
-      svgElement('text', { class: 'diagram__lane', x: left, y: heading.y, 'font-size': 15 }, heading.text),
+      svgText({ class: 'diagram__lane', x: left, y: heading.y, 'font-size': 15 }, heading.text),
     )
   }
   for (const [index, link] of links.entries()) {
@@ -223,9 +227,13 @@ function drawTall({ lanes, nodes, links }: ArchitectureDiagram, label?: string):
 }
 
 /** The same content as a sentence per link, for screen readers. */
-export function describeDiagram({ nodes, links }: ArchitectureDiagram): string {
-  const title = (id: string): string => nodes.find((node) => node.id === id)?.title ?? id
+function describeDiagram({ nodes, links }: ArchitectureDiagram): string {
+  const title = (id: string): string =>
+    i18n.localize(nodes.find((node) => node.id === id)?.title ?? id)
   return links
-    .map(({ from, to, label }) => `${title(from)} to ${title(to)}${label ? ` (${label})` : ''}`)
+    .map(({ from, to, label }) => {
+      const link = i18n.t('diagram.link', { from: title(from), to: title(to) })
+      return label ? `${link} (${i18n.localize(label)})` : link
+    })
     .join('. ')
 }

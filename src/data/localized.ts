@@ -1,14 +1,12 @@
 export type LangCode = 'en' | 'id' | 'zh'
 
-/** English is required. The others fall back to it until they are translated. */
-export type LocalizedText = Readonly<{ en: string } & Partial<Record<LangCode, string>>>
+/** All three are required, so a missing translation stops the build. */
+export type LocalizedText = Readonly<Record<LangCode, string>>
 
-export function currentLang(): LangCode {
-  const lang = document.documentElement.lang.toLowerCase()
-  if (lang.startsWith('zh')) return 'zh'
-  return lang.startsWith('id') ? 'id' : 'en'
-}
+/** A plain string is a name or command that reads the same in every language. */
+export type TermText = string | LocalizedText
 
-export function localize(text: LocalizedText): string {
-  return text[currentLang()] ?? text.en
+/** For fields that must be translated but happen to match everywhere. */
+export function same(text: string): LocalizedText {
+  return { en: text, id: text, zh: text }
 }

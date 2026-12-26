@@ -1,4 +1,5 @@
 import { draftAchievements, draftArchive, draftFeatured } from './portfolio-drafts'
+import { same } from './localized'
 import type { LocalizedText } from './localized'
 import type {
   AchievementCategory,
@@ -20,7 +21,7 @@ import type {
  */
 
 export const HERO: Hero = {
-  brand: { en: 'RAFLIZA.DEV' },
+  brand: same('RAFLIZA.DEV'),
   name: 'Rafliza Ardiansa',
   role: {
     en: 'Software & Hardware Engineer',
@@ -52,12 +53,12 @@ export const HERO: Hero = {
       },
       log: [
         ['mcu', 'STM32, ESP32, FreeRTOS'],
-        ['board', 'KiCad schematic and PCB'],
+        ['board', { en: 'KiCad schematic and PCB', id: 'Skematik dan PCB KiCad', zh: 'KiCad 原理图与 PCB' }],
         ['bus', 'I2C, SPI, UART, CAN'],
         ['host', 'TypeScript, Python, Docker'],
       ],
-      explore: { en: 'DUMP_PROJECTS.SH' },
-      status: { en: 'ROOT_OVERRIDE // HARDWARE_DEBUG_ACTIVE' },
+      explore: same('DUMP_PROJECTS.SH'),
+      status: same('ROOT_OVERRIDE // HARDWARE_DEBUG_ACTIVE'),
     },
     elegant: {
       intro: {
@@ -79,15 +80,20 @@ export const HERO: Hero = {
 export const SKILL_GROUPS: readonly SkillGroup[] = [
   {
     title: { en: 'Embedded & Hardware', id: 'Embedded & Hardware', zh: '嵌入式与硬件' },
-    items: ['STM32', 'ESP32', 'KiCad schematic and PCB', 'FreeRTOS', 'I2C, SPI, UART', 'CAN bus'],
+    items: ['STM32', 'ESP32', { en: 'KiCad schematic and PCB', id: 'Skematik dan PCB KiCad', zh: 'KiCad 原理图与 PCB' }, 'FreeRTOS', 'I2C, SPI, UART', { en: 'CAN bus', id: 'CAN bus', zh: 'CAN 总线' }],
   },
   {
     title: { en: 'Software & Systems', id: 'Software & Sistem', zh: '软件与系统' },
-    items: ['TypeScript', 'C and C++', 'Python', 'Embedded Linux', 'Docker', 'REST and MQTT', 'Three.js'],
+    items: ['TypeScript', { en: 'C and C++', id: 'C dan C++', zh: 'C 与 C++' }, 'Python', { en: 'Embedded Linux', id: 'Embedded Linux', zh: '嵌入式 Linux' }, 'Docker', { en: 'REST and MQTT', id: 'REST dan MQTT', zh: 'REST 与 MQTT' }, 'Three.js'],
   },
   {
     title: { en: 'Lab & Instrumentation', id: 'Lab & Instrumentasi', zh: '实验室与仪器' },
-    items: ['Oscilloscope', 'Logic analyzer', 'Digital multimeter', 'SMD rework'],
+    items: [
+      { en: 'Oscilloscope', id: 'Osiloskop', zh: '示波器' },
+      { en: 'Logic analyzer', id: 'Logic analyzer', zh: '逻辑分析仪' },
+      { en: 'Digital multimeter', id: 'Multimeter digital', zh: '数字万用表' },
+      { en: 'SMD rework', id: 'Rework SMD', zh: 'SMD 返修' },
+    ],
   },
 ]
 
@@ -95,15 +101,15 @@ export const SKILL_GROUPS: readonly SkillGroup[] = [
 export const CONTACT_LINKS: readonly ContactLink[] = []
 
 export const CATEGORY_LABELS: Readonly<Record<ProjectCategory, LocalizedText>> = {
-  'software-fullstack': { en: 'Software' },
-  'embedded-hardware': { en: 'Hardware' },
-  'iot-homelab': { en: 'Hybrid' },
+  'software-fullstack': { en: 'Software', id: 'Software', zh: '软件' },
+  'embedded-hardware': { en: 'Hardware', id: 'Hardware', zh: '硬件' },
+  'iot-homelab': { en: 'Hybrid', id: 'Hibrida', zh: '软硬结合' },
 }
 
 export const ACHIEVEMENT_LABELS: Readonly<Record<AchievementCategory, LocalizedText>> = {
-  competition: { en: 'Competition' },
-  certification: { en: 'Certification' },
-  'research-lab': { en: 'Research & Lab' },
+  competition: { en: 'Competition', id: 'Kompetisi', zh: '竞赛' },
+  certification: { en: 'Certification', id: 'Sertifikasi', zh: '认证' },
+  'research-lab': { en: 'Research & Lab', id: 'Riset & Lab', zh: '科研与实验室' },
 }
 
 const FEATURED_ORDER: readonly FeaturedId[] = [
@@ -116,64 +122,72 @@ const FEATURED_ORDER: readonly FeaturedId[] = [
 const PUBLISHED_FEATURED: readonly FeaturedProject[] = [
   {
     id: 'portfolio-3d',
-    title: { en: 'Interactive 3D Web Portfolio' },
-    tagline: { en: 'A 3D workspace you scroll through, which hands over to this page.' },
+    title: { en: 'Interactive 3D Web Portfolio', id: 'Portofolio Web 3D Interaktif', zh: '交互式 3D 网页作品集' },
+    tagline: { en: 'A 3D workspace you scroll through, which hands over to this page.', id: 'Ruang kerja 3D yang dijelajahi dengan scroll, lalu berlanjut ke halaman ini.', zh: '一个可滚动浏览的 3D 工作台，最后过渡到本页面。' },
     year: '2026',
     category: 'software-fullstack',
     stack: ['TypeScript', 'Three.js', 'GSAP', 'Lenis', 'Vite'],
     caseStudy: {
       problem: {
         en: 'A portfolio for hardware and software work should show both. A heavy 3D page can do that, but it also turns away visitors who only have a minute.',
+        id: 'Portofolio untuk karya hardware dan software seharusnya menampilkan keduanya. Halaman 3D yang berat bisa melakukannya, tetapi juga membuat pengunjung yang hanya punya waktu semenit pergi.',
+        zh: '展示软硬件作品的作品集应当两者兼顾。厚重的 3D 页面可以做到，却也会劝退只有一分钟时间的访客。',
       },
       constraints: [
-        { en: 'First load under 4.5 MB, including the 3D assets.' },
-        { en: '60 FPS on desktop and at least 30 FPS on phones.' },
-        { en: 'Large screen changes slower than 3 per second, for photosensitive visitors.' },
-        { en: 'Usable by keyboard, with reduced motion, and without WebGL.' },
+        { en: 'First load under 4.5 MB, including the 3D assets.', id: 'Pemuatan awal di bawah 4,5 MB, termasuk aset 3D.', zh: '首次加载小于 4.5 MB，包括 3D 资源。' },
+        { en: '60 FPS on desktop and at least 30 FPS on phones.', id: '60 FPS di desktop dan minimal 30 FPS di ponsel.', zh: '桌面端 60 FPS，手机端至少 30 FPS。' },
+        { en: 'Large screen changes slower than 3 per second, for photosensitive visitors.', id: 'Perubahan besar di layar kurang dari 3 kali per detik, demi pengunjung yang peka cahaya.', zh: '大面积画面变化每秒少于 3 次，照顾光敏感访客。' },
+        { en: 'Usable by keyboard, with reduced motion, and without WebGL.', id: 'Bisa dipakai dengan keyboard, dengan gerakan dikurangi, dan tanpa WebGL.', zh: '支持键盘操作、减弱动态效果，并可在没有 WebGL 时使用。' },
       ],
       architecture: {
-        lanes: [{ en: 'Input' }, { en: 'Logic' }, { en: 'Output' }],
+        lanes: [{ en: 'Input', id: 'Input', zh: '输入' }, { en: 'Logic', id: 'Logika', zh: '逻辑' }, { en: 'Output', id: 'Output', zh: '输出' }],
         nodes: [
-          { id: 'scroll', lane: 0, row: 0, title: 'Scroll', detail: 'Lenis, ScrollTrigger' },
-          { id: 'skip', lane: 0, row: 1, title: 'Skip button', detail: 'Works before the 3D' },
-          { id: 'camera', lane: 1, row: 0, title: 'Camera path', detail: '9 keyframes' },
-          { id: 'state', lane: 1, row: 1, title: 'State machine', detail: '6 states' },
-          { id: 'room', lane: 2, row: 0, title: '3D room', detail: 'Three.js' },
-          { id: 'page', lane: 2, row: 1, title: 'HTML profile', detail: 'No 3D code' },
+          { id: 'scroll', lane: 0, row: 0, title: { en: 'Scroll', id: 'Scroll', zh: '滚动' }, detail: 'Lenis, ScrollTrigger' },
+          { id: 'skip', lane: 0, row: 1, title: { en: 'Skip button', id: 'Tombol lewati', zh: '跳过按钮' }, detail: { en: 'Works before the 3D', id: 'Aktif sebelum 3D', zh: '先于 3D 可用' } },
+          { id: 'camera', lane: 1, row: 0, title: { en: 'Camera path', id: 'Jalur kamera', zh: '镜头路径' }, detail: { en: '9 keyframes', id: '9 keyframe', zh: '9 个关键帧' } },
+          { id: 'state', lane: 1, row: 1, title: { en: 'State machine', id: 'State machine', zh: '状态机' }, detail: { en: '6 states', id: '6 status', zh: '6 种状态' } },
+          { id: 'room', lane: 2, row: 0, title: { en: '3D room', id: 'Ruang 3D', zh: '3D 房间' }, detail: 'Three.js' },
+          { id: 'page', lane: 2, row: 1, title: { en: 'HTML profile', id: 'Profil HTML', zh: 'HTML 主页' }, detail: { en: 'No 3D code', id: 'Tanpa kode 3D', zh: '不含 3D 代码' } },
         ],
         links: [
-          { from: 'scroll', to: 'camera', label: '0 to 1' },
-          { from: 'skip', to: 'state', label: 'event' },
-          { from: 'camera', to: 'room', label: 'pose' },
-          { from: 'state', to: 'room', label: 'pause' },
-          { from: 'state', to: 'page', label: 'open' },
+          { from: 'scroll', to: 'camera', label: { en: '0 to 1', id: '0 ke 1', zh: '0 到 1' } },
+          { from: 'skip', to: 'state', label: { en: 'event', id: 'event', zh: '事件' } },
+          { from: 'camera', to: 'room', label: { en: 'pose', id: 'pose', zh: '姿态' } },
+          { from: 'state', to: 'room', label: { en: 'pause', id: 'jeda', zh: '暂停' } },
+          { from: 'state', to: 'page', label: { en: 'open', id: 'buka', zh: '打开' } },
         ],
       },
       tradeoffs: [
         {
-          choice: { en: 'Plain TypeScript instead of React' },
+          choice: { en: 'Plain TypeScript instead of React', id: 'TypeScript murni, bukan React', zh: '使用纯 TypeScript，而非 React' },
           reason: {
             en: 'The render loop and the scroll timeline already manage their own lifecycles. A virtual DOM would have been a third one to keep in step.',
+            id: 'Render loop dan alur scroll sudah mengatur siklus hidupnya sendiri. Virtual DOM hanya akan menambah satu lagi yang harus diselaraskan.',
+            zh: '渲染循环和滚动时间线已各自管理生命周期，虚拟 DOM 只会再增加一个需要同步的部分。',
           },
         },
         {
-          choice: { en: 'Camera position calculated from scroll, not played as an animation' },
+          choice: { en: 'Camera position calculated from scroll, not played as an animation', id: 'Posisi kamera dihitung dari scroll, bukan diputar sebagai animasi', zh: '镜头位置由滚动计算得出，而不是播放动画' },
           reason: {
             en: 'Scrolling back retraces the path exactly, and resizing the window leaves nothing to rebuild. The cost is writing the easing by hand.',
+            id: 'Scroll balik menelusuri jalur yang persis sama, dan mengubah ukuran jendela tidak perlu membangun ulang apa pun. Konsekuensinya, easing harus ditulis sendiri.',
+            zh: '向回滚动会精确地沿原路返回，调整窗口大小也无需重建任何内容。代价是需要手写缓动函数。',
           },
         },
         {
-          choice: { en: '3D code loaded apart from the page' },
+          choice: { en: '3D code loaded apart from the page', id: 'Kode 3D dimuat terpisah dari halaman', zh: '3D 代码与页面分开加载' },
           reason: {
             en: 'Visitors can skip to the profile before Three.js arrives, and no WebGL starts unless they go back for it.',
+            id: 'Pengunjung bisa langsung ke profil sebelum Three.js selesai dimuat, dan WebGL tidak berjalan kecuali mereka kembali ke tampilan 3D.',
+            zh: '访客可以在 Three.js 加载完成前直接跳到个人主页，除非返回 3D 场景，否则不会启动 WebGL。',
           },
         },
       ],
       metrics: [
-        { label: { en: 'WebGL calls while the profile is open' }, value: '0' },
-        { label: { en: 'Window shapes where the monitor fills the view' }, value: '8 of 8 tested' },
-        { label: { en: 'Redraws of the virtual desktop' }, value: '1 per second' },
-        { label: { en: 'Redraws of the STM32 screen' }, value: '30 per second' },
+        { label: { en: 'WebGL calls while the profile is open', id: 'Panggilan WebGL saat profil terbuka', zh: '打开个人主页时的 WebGL 调用次数' }, value: '0' },
+        { label: { en: 'Window shapes where the monitor fills the view', id: 'Bentuk jendela yang terisi penuh oleh monitor', zh: '显示器可铺满视图的窗口比例' }, value: { en: '8 of 8 tested', id: '8 dari 8 diuji', zh: '已测 8 种，全部通过' } },
+        { label: { en: 'Redraws of the virtual desktop', id: 'Penggambaran ulang desktop virtual', zh: '虚拟桌面重绘频率' }, value: { en: '1 per second', id: '1 per detik', zh: '每秒 1 次' } },
+        { label: { en: 'Redraws of the STM32 screen', id: 'Penggambaran ulang layar STM32', zh: 'STM32 屏幕重绘频率' }, value: { en: '30 per second', id: '30 per detik', zh: '每秒 30 次' } },
       ],
     },
   },
@@ -184,9 +198,9 @@ const PUBLISHED_ARCHIVE: readonly ArchiveProject[] = []
 const PUBLISHED_ACHIEVEMENTS: readonly AchievementItem[] = []
 
 export const EDUCATION: Education = {
-  institution: { en: 'IPB University, Vocational School' },
-  program: { en: 'Applied Computer Engineering' },
-  degree: { en: "Applied bachelor's degree (Sarjana Terapan)" },
+  institution: { en: 'IPB University, Vocational School', id: 'IPB University, Sekolah Vokasi', zh: '茂物农业大学 职业学院' },
+  program: { en: 'Applied Computer Engineering', id: 'Applied Computer Engineering', zh: '应用计算机工程' },
+  degree: { en: "Applied bachelor's degree (Sarjana Terapan)", id: 'Sarjana Terapan', zh: '应用型本科（Sarjana Terapan）' },
   // Add the years, focus and lab work here.
   notes: [],
 }

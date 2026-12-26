@@ -1,5 +1,5 @@
 import type { Theme } from '../core/theme'
-import type { LocalizedText } from './localized'
+import type { LocalizedText, TermText } from './localized'
 
 /** PRD 04's categories. Labels are in CATEGORY_LABELS. */
 export type ProjectCategory = 'embedded-hardware' | 'software-fullstack' | 'iot-homelab'
@@ -12,16 +12,16 @@ export interface DiagramNode {
   lane: 0 | 1 | 2
   /** Position within the lane, from the top. */
   row: number
-  /** Up to 16 characters, so it also fits the small version on the card. */
-  title: string
-  detail?: string
+  /** Up to 16 characters in each language, so it also fits the small version. */
+  title: TermText
+  detail?: TermText
 }
 
 export interface DiagramLink {
   from: string
   to: string
   /** Up to 8 characters: the protocol or signal. */
-  label?: string
+  label?: TermText
 }
 
 export interface ArchitectureDiagram {
@@ -36,7 +36,7 @@ export interface CaseStudy {
   architecture: ArchitectureDiagram
   tradeoffs: readonly { choice: LocalizedText; reason: LocalizedText }[]
   /** Measured results only. */
-  metrics: readonly { label: LocalizedText; value: string }[]
+  metrics: readonly { label: LocalizedText; value: TermText }[]
 }
 
 interface ProjectBase {
@@ -87,7 +87,7 @@ export interface Education {
 export interface HeroCopy {
   intro: LocalizedText
   /** Name and value pairs, set like a boot log. */
-  log?: readonly (readonly [name: string, value: string])[]
+  log?: readonly (readonly [name: string, value: TermText])[]
   explore: LocalizedText
   status: LocalizedText
 }
@@ -105,7 +105,7 @@ export interface Hero {
 
 export interface SkillGroup {
   title: LocalizedText
-  items: readonly string[]
+  items: readonly TermText[]
 }
 
 export interface ContactLink {

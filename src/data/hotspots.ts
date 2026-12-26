@@ -1,4 +1,5 @@
 import type { HotspotId } from '../core/hotspots'
+import { same } from './localized'
 import type { LocalizedText } from './localized'
 import type { FeaturedId } from './portfolio-types'
 
@@ -16,7 +17,7 @@ export const HOTSPOT_CONTENT: Readonly<Record<HotspotId, HotspotContent>> = {
   // uptime once there is a true figure to show.
   homelab: {
     label: { en: 'Homelab', id: 'Homelab', zh: '家庭实验室' },
-    title: { en: 'homelab-01', id: 'homelab-01', zh: 'homelab-01' },
+    title: same('homelab-01'),
     summary: {
       en: 'Self-hosted services on a small open-frame rack.',
       id: 'Layanan self-hosted di rak open-frame kecil.',

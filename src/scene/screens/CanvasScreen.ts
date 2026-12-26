@@ -96,7 +96,8 @@ export abstract class CanvasScreen {
     this.canvas.height = 0
   }
 
-  protected invalidate(): void {
+  /** Forces a redraw on the next visible frame. */
+  invalidate(): void {
     this.stale = true
   }
 

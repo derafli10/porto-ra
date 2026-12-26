@@ -3,6 +3,8 @@ import type { AppState } from '../core/AppStateMachine'
 import type { EventBus } from '../core/EventBus'
 import type { Theme } from '../core/theme'
 import type { FeaturedId } from '../data/portfolio-types'
+import { i18n } from '../i18n/I18nManager'
+import type { TextKey } from '../i18n/I18nManager'
 import { RESTING_INTENSITY } from '../fx/CorruptPhotoCanvas'
 import { createAchievements } from './AchievementsCatalog'
 import { CaseStudyModal } from './CaseStudyModal'
@@ -13,6 +15,7 @@ import { createProfileNav, goTo } from './ProfileNav'
 import type { NavTarget } from './ProfileNav'
 import { createContact, createSkills } from './profileSections'
 import { createProjectCatalog } from './ProjectCatalog'
+import { label } from './text'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import { TransitionWipe } from './TransitionWipe'
 
@@ -43,7 +46,7 @@ export class ProfileOverlay {
   private readonly root = element('div', 'profile')
   private readonly hero: ProfileHero
   private readonly themeSwitcher: ThemeSwitcher
-  private readonly back = element('button', 'profile__back', '3D workspace')
+  private readonly back = label('button', 'profile__back', 'nav.scene')
 
   private readonly caseStudy: CaseStudyModal
 
@@ -118,20 +121,20 @@ export class ProfileOverlay {
     this.back.type = 'button'
 
     // PRD 04's order. A section with nothing published yet is left out.
-    const parts: readonly [label: string, section: HTMLElement | null][] = [
-      ['Skills', createSkills()],
-      ['Case studies', createFeaturedProjects((id) => this.caseStudy.open(id))],
-      ['Projects', createProjectCatalog()],
-      ['Education', createAchievements()],
-      ['Contact', createContact()],
+    const parts: readonly [label: TextKey, section: HTMLElement | null][] = [
+      ['nav.skills', createSkills()],
+      ['nav.caseStudies', createFeaturedProjects((id) => this.caseStudy.open(id))],
+      ['nav.projects', createProjectCatalog()],
+      ['nav.education', createAchievements()],
+      ['nav.contact', createContact()],
     ]
     const targets: NavTarget[] = []
     const main = element('main', 'profile__main')
     main.append(this.hero.root)
-    for (const [label, section] of parts) {
+    for (const [name, section] of parts) {
       if (!section) continue
       main.append(section)
-      targets.push({ section, label })
+      targets.push({ section, label: name })
     }
     root.append(createProfileNav(targets, this.themeSwitcher.button, this.back), main)
   }
@@ -186,6 +189,7 @@ export class ProfileOverlay {
     const swap = (): void => {
       this.finishTheme = null
       this.root.dataset.theme = theme
+      i18n.setTone(theme)
       if (!reducedMotion) portrait.setIntensity(1)
       if (theme === 'evil') portrait.rampTo(RESTING_INTENSITY, RELAPSE_MS)
       else {
@@ -223,6 +227,7 @@ export class ProfileOverlay {
   /** Sets a theme outright, for opening. */
   private applyTheme(theme: Theme): void {
     this.root.dataset.theme = theme
+    i18n.setTone(theme)
     this.hero.portrait.setIntensity(theme === 'evil' ? RESTING_INTENSITY : 0)
   }
 

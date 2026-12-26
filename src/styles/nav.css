@@ -24,6 +24,13 @@
   gap: 12px;
 }
 
+/* The same control as in the 3D scene, in the theme's colours. */
+.nav .lang {
+  --lang-border: var(--control-border);
+  --lang-bg: var(--bg-primary);
+  --lang-text: var(--text-primary);
+}
+
 .nav__list {
   display: grid;
   margin: 0;
@@ -132,14 +139,14 @@
 }
 
 /* Phones have room for the active name only. */
-@media (max-width: 999px) {
+@media (max-width: 1239px) {
   .theme-switch[aria-checked='true'] [data-option='evil'],
   .theme-switch[aria-checked='false'] [data-option='elegant'] {
     display: none;
   }
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 1240px) {
   .nav__toggle {
     display: none;
   }
@@ -155,7 +162,7 @@
     display: flex;
     flex: 1;
     align-items: center;
-    justify-content: space-between;
+    gap: 20px;
     order: -1;
     width: auto;
     padding: 0;
@@ -164,7 +171,8 @@
   }
 
   .nav__sections {
-    margin-left: clamp(16px, 3vw, 48px);
+    margin-right: auto;
+    margin-left: clamp(16px, 2.5vw, 48px);
   }
 
   .nav__list {
@@ -185,5 +193,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .theme-switch__track::after {
     transition: transform 160ms ease-out;
+  }
+}
+
+/* The narrowest phones: the switch keeps its position and spoken name. */
+@media (max-width: 359px) {
+  .theme-switch__label {
+    display: none;
   }
 }
