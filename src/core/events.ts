@@ -1,4 +1,5 @@
 import type { AppState } from './AppStateMachine'
+import type { FeaturedId } from '../data/portfolio-types'
 import type { HotspotId } from './hotspots'
 
 /** Every message that may cross the 3D / 2D boundary. `undefined` means no payload. */
@@ -12,6 +13,8 @@ export interface AppEvents {
   /** Where a 3D anchor lands on screen, in CSS pixels from the top left. */
   'hotspot:project': { id: HotspotId; x: number; y: number; visible: boolean }
   'portfolio:skip-to-elegant': undefined
+  /** Opens the profile first when the visitor is still in the 3D scene. */
+  'portfolio:open-case-study': { id: FeaturedId }
   /** Leave the profile for wherever the visitor was in the 3D scene. */
   'portfolio:return-to-scene': undefined
 }

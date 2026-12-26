@@ -1,0 +1,83 @@
+import type { LocalizedText } from './localized'
+
+/** PRD 04's categories. Labels are in CATEGORY_LABELS. */
+export type ProjectCategory = 'embedded-hardware' | 'software-fullstack' | 'iot-homelab'
+
+export type FeaturedId = 'stm32-monitor' | 'homelab' | 'sunseeker' | 'portfolio-3d'
+
+export interface DiagramNode {
+  id: string
+  /** Column, left to right. */
+  lane: 0 | 1 | 2
+  /** Position within the lane, from the top. */
+  row: number
+  /** Up to 16 characters, so it also fits the small version on the card. */
+  title: string
+  detail?: string
+}
+
+export interface DiagramLink {
+  from: string
+  to: string
+  /** Up to 8 characters: the protocol or signal. */
+  label?: string
+}
+
+export interface ArchitectureDiagram {
+  lanes: readonly [LocalizedText, LocalizedText, LocalizedText]
+  nodes: readonly DiagramNode[]
+  links: readonly DiagramLink[]
+}
+
+export interface CaseStudy {
+  problem: LocalizedText
+  constraints: readonly LocalizedText[]
+  architecture: ArchitectureDiagram
+  tradeoffs: readonly { choice: LocalizedText; reason: LocalizedText }[]
+  /** Measured results only. */
+  metrics: readonly { label: LocalizedText; value: string }[]
+}
+
+interface ProjectBase {
+  title: LocalizedText
+  year: string
+  category: ProjectCategory
+  stack: readonly string[]
+  repoUrl?: string
+  prototypeUrl?: string
+  /** Set for entries from portfolio-drafts.ts. Never set this by hand. */
+  draft?: boolean
+}
+
+export interface FeaturedProject extends ProjectBase {
+  id: FeaturedId
+  tagline: LocalizedText
+  caseStudy: CaseStudy
+}
+
+export interface ArchiveProject extends ProjectBase {
+  id: string
+  summary: LocalizedText
+}
+
+export type AchievementCategory = 'competition' | 'certification' | 'research-lab'
+
+export interface AchievementItem {
+  id: string
+  year: string
+  category: AchievementCategory
+  title: LocalizedText
+  /** Organiser and level, for example "Ministry of Education, national". */
+  issuer: LocalizedText
+  /** Result or role. */
+  highlight: LocalizedText
+  draft?: boolean
+}
+
+export interface Education {
+  institution: LocalizedText
+  program: LocalizedText
+  degree: LocalizedText
+  years?: string
+  notes: readonly LocalizedText[]
+}

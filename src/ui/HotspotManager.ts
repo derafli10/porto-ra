@@ -2,7 +2,8 @@ import type { EventBus } from '../core/EventBus'
 import type { AppEvents } from '../core/events'
 import type { HotspotId } from '../core/hotspots'
 import { HOTSPOT_CONTENT } from '../data/hotspots'
-import type { LangCode } from '../data/hotspots'
+import { localize } from '../data/localized'
+import { findFeatured } from '../data/portfolio-data'
 import { element } from './dom'
 
 /** Preferred length of the line between object and card, and the shortest that reads. */
@@ -21,20 +22,16 @@ interface Card {
   last: AppEvents['hotspot:project'] | null
 }
 
-function currentLang(): LangCode {
-  const lang = document.documentElement.lang.toLowerCase()
-  if (lang.startsWith('zh')) return 'zh'
-  return lang.startsWith('id') ? 'id' : 'en'
-}
-
 /** HTML cards that follow projected points. Knows screen pixels, nothing about 3D. */
 export class HotspotManager {
+  private readonly bus: EventBus
   private readonly layer = element('div', 'hotspots')
   private readonly cards: Readonly<Record<HotspotId, Card>>
   private readonly unsubscribe: () => void
   private viewport = { width: 0, height: 0 }
 
   constructor(container: HTMLElement, bus: EventBus) {
+    this.bus = bus
     this.cards = { homelab: this.createCard('homelab'), stm32: this.createCard('stm32') }
     container.append(this.layer)
     this.measureViewport()
@@ -49,7 +46,6 @@ export class HotspotManager {
   }
 
   private createCard(id: HotspotId): Card {
-    const lang = currentLang()
     const content = HOTSPOT_CONTENT[id]
     const root = element('section', 'hotspot')
     root.dataset.hotspot = id
@@ -58,7 +54,7 @@ export class HotspotManager {
     const leader = element('span', 'hotspot__leader')
     leader.setAttribute('aria-hidden', 'true')
 
-    const title = element('h2', 'hotspot__title', content.title[lang])
+    const title = element('h2', 'hotspot__title', localize(content.title))
     title.id = `hotspot-${id}-title`
     root.setAttribute('aria-labelledby', title.id)
 
@@ -67,11 +63,19 @@ export class HotspotManager {
 
     const body = element('div', 'hotspot__card')
     body.append(
-      element('p', 'hotspot__label', content.label[lang]),
+      element('p', 'hotspot__label', localize(content.label)),
       title,
-      element('p', 'hotspot__summary', content.summary[lang]),
+      element('p', 'hotspot__summary', localize(content.summary)),
       tags,
     )
+    if (findFeatured(content.caseStudy)) {
+      const button = element('button', 'hotspot__action', 'View case study')
+      button.type = 'button'
+      button.addEventListener('click', () => {
+        this.bus.emit('portfolio:open-case-study', { id: content.caseStudy })
+      })
+      body.append(button)
+    }
     root.append(leader, body)
     this.layer.append(root)
     return { root, body, width: 0, height: 0, visible: false, last: null }

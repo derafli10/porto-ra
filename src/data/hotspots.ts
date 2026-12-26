@@ -1,13 +1,14 @@
 import type { HotspotId } from '../core/hotspots'
-
-export type LangCode = 'en' | 'id' | 'zh'
-export type LocalizedText = Readonly<Record<LangCode, string>>
+import type { LocalizedText } from './localized'
+import type { FeaturedId } from './portfolio-types'
 
 export interface HotspotContent {
   label: LocalizedText
   title: LocalizedText
   summary: LocalizedText
   tags: readonly string[]
+  /** Its button appears once that case study is published. */
+  caseStudy: FeaturedId
 }
 
 export const HOTSPOT_CONTENT: Readonly<Record<HotspotId, HotspotContent>> = {
@@ -22,6 +23,7 @@ export const HOTSPOT_CONTENT: Readonly<Record<HotspotId, HotspotContent>> = {
       zh: '在小型开放式机架上运行的自托管服务。',
     },
     tags: ['Proxmox', 'Docker'],
+    caseStudy: 'homelab',
   },
   stm32: {
     label: { en: 'Hardware', id: 'Perangkat keras', zh: '硬件' },
@@ -36,5 +38,6 @@ export const HOTSPOT_CONTENT: Readonly<Record<HotspotId, HotspotContent>> = {
       zh: '读取心率、室温和空气质量，并在小型 OLED 屏上实时显示。',
     },
     tags: ['STM32', 'C/C++', 'KiCad'],
+    caseStudy: 'stm32-monitor',
   },
 }

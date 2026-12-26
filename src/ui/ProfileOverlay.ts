@@ -1,8 +1,13 @@
 import { isProfileState } from '../core/AppStateMachine'
 import type { AppState } from '../core/AppStateMachine'
 import type { EventBus } from '../core/EventBus'
+import type { FeaturedId } from '../data/portfolio-types'
 import { PROFILE } from '../data/profile'
+import { createAchievements } from './AchievementsCatalog'
+import { CaseStudyModal } from './CaseStudyModal'
 import { element } from './dom'
+import { createFeaturedProjects } from './FeaturedProjects'
+import { createProjectCatalog } from './ProjectCatalog'
 import { TransitionWipe } from './TransitionWipe'
 
 /** Pause between wheel events that marks a new gesture rather than leftover momentum. */
@@ -15,7 +20,7 @@ const SETTLE_MS = 600
 
 type Theme = 'evil' | 'elegant'
 
-/** The 2D profile page. A structural shell until Step 5 fills in its sections. */
+/** The 2D profile page. Skills and Contact are empty shells until Step 5A. */
 export class ProfileOverlay {
   private readonly bus: EventBus
   private readonly background: readonly HTMLElement[]
@@ -27,7 +32,10 @@ export class ProfileOverlay {
   private readonly heading = element('h1', 'profile__name', PROFILE.name)
   private readonly back = element('button', 'profile__back', '3D workspace')
 
+  private readonly caseStudy: CaseStudyModal
+
   private open = false
+  private pendingCase: FeaturedId | null = null
   private canLeave = true
   private reducedMotion = false
   private openedAt = 0
@@ -47,6 +55,7 @@ export class ProfileOverlay {
     this.background = background
     this.focusOnClose = focusOnClose
     this.build()
+    this.caseStudy = new CaseStudyModal(this.root)
     container.append(this.root)
     this.wipe = new TransitionWipe(container)
 
@@ -56,6 +65,7 @@ export class ProfileOverlay {
     this.root.addEventListener('touchmove', this.handleTouchMove, { passive: true })
     this.unsubscribers = [
       bus.on('state:change', ({ from, to }) => this.handleState(from, to)),
+      bus.on('portfolio:open-case-study', ({ id }) => this.openCaseStudy(id)),
       bus.on('motion:change', ({ reduced }) => {
         this.reducedMotion = reduced
       }),
@@ -69,6 +79,7 @@ export class ProfileOverlay {
   dispose(): void {
     for (const unsubscribe of this.unsubscribers) unsubscribe()
     this.wipe.dispose()
+    this.caseStudy.dispose()
     this.setBackground(true)
     this.root.remove()
   }
@@ -91,17 +102,37 @@ export class ProfileOverlay {
       element('p', 'profile__role', PROFILE.role),
       element('p', 'profile__study', PROFILE.study),
     )
-    main.append(hero)
-    for (const { id, title } of PROFILE.sections) {
-      const section = element('section', 'profile__section')
-      section.id = id
-      const heading = element('h2', 'profile__section-title', title)
-      heading.id = `${id}-title`
-      section.setAttribute('aria-labelledby', heading.id)
-      section.append(heading)
-      main.append(section)
+    // PRD 04's order. A catalog with nothing published yet is left out.
+    for (const part of [
+      hero,
+      this.emptySection(PROFILE.skills),
+      createFeaturedProjects((id) => this.caseStudy.open(id)),
+      createProjectCatalog(),
+      createAchievements(),
+      this.emptySection(PROFILE.contact),
+    ]) {
+      if (part) main.append(part)
     }
     root.append(header, main)
+  }
+
+  private emptySection({ id, title }: { id: string; title: string }): HTMLElement {
+    const section = element('section', 'profile__section')
+    section.id = id
+    const heading = element('h2', 'profile__section-title', title)
+    heading.id = `${id}-title`
+    section.setAttribute('aria-labelledby', heading.id)
+    section.append(heading)
+    return section
+  }
+
+  private openCaseStudy(id: FeaturedId): void {
+    if (this.open) {
+      this.caseStudy.open(id)
+      return
+    }
+    this.pendingCase = id
+    this.bus.emit('portfolio:skip-to-elegant')
   }
 
   private handleState(from: AppState, to: AppState): void {
@@ -119,6 +150,8 @@ export class ProfileOverlay {
       }
       return
     }
+    this.pendingCase = null
+    this.caseStudy.close()
     this.setBackground(true)
     if (fromEvil && !this.reducedMotion) this.wipe.scan(this.hide, () => {})
     else this.wipe.fade(this.root, 1, this.reducedMotion, this.hide)
@@ -145,7 +178,10 @@ export class ProfileOverlay {
   }
 
   private readonly afterOpen = (): void => {
-    if (this.open) this.setBackground(false)
+    if (!this.open) return
+    this.setBackground(false)
+    if (this.pendingCase) this.caseStudy.open(this.pendingCase)
+    this.pendingCase = null
   }
 
   /** Hidden, the canvas costs the compositor nothing and cannot be tabbed into. */
@@ -162,7 +198,8 @@ export class ProfileOverlay {
 
   /** Scrolling up from the very top leaves, but only as a gesture that began there. */
   private readonly handleWheel = (event: WheelEvent): void => {
-    if (event.ctrlKey) return
+    // The dialog scrolls on its own; reaching its top must not leave the page.
+    if (event.ctrlKey || this.caseStudy.isOpen) return
     const now = performance.now()
     const isNewGesture = now - this.lastWheelAt > GESTURE_GAP_MS
     this.lastWheelAt = now
@@ -180,7 +217,8 @@ export class ProfileOverlay {
   }
 
   private readonly handleTouchStart = (event: TouchEvent): void => {
-    this.startedAtTop = this.root.scrollTop <= 0 && event.touches.length === 1
+    this.startedAtTop =
+      !this.caseStudy.isOpen && this.root.scrollTop <= 0 && event.touches.length === 1
     this.touchY = event.touches[0].clientY
   }
 

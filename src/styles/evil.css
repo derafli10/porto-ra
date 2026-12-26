@@ -12,4 +12,27 @@
   --font-body: var(--font-mono);
   --display-weight: 600;
   --radius: 0;
+
+  --accent-text: var(--accent-primary);
+  --focus-ring: var(--text-primary);
+  --control-border: var(--text-secondary);
+  --rule-strong: rgb(255 30 45 / 70%);
+  --backdrop: rgb(0 0 0 / 72%);
+  --selected-bg: var(--text-primary);
+  --selected-text: var(--bg-primary);
+  --diagram-fill: var(--bg-primary);
+  --diagram-line: var(--text-secondary);
+
+  /* Cards share hairlines, like panels on one instrument. */
+  --grid-gap: 1px;
+  --grid-frame: 1px;
+  --grid-fill: var(--border-color);
+  --card-border: 0;
+  --card-padding: clamp(20px, 3vw, 32px);
+  --card-bg: var(--bg-primary);
+  --card-bg-hover: var(--bg-surface);
+  --filter-gap: 0;
+  --filter-overlap: 0 -1px -1px 0;
+  --cell-inset: 16px;
+  --cell-rule: 1px solid var(--border-color);
 }

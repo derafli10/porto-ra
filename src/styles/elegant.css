@@ -11,4 +11,28 @@
   --font-body: var(--font-sans);
   --display-weight: 400;
   --radius: 8px;
+
+  /* The PRD gold is about 2:1 on ivory, so it draws lines and never sets text. */
+  --accent-text: #735311;
+  --focus-ring: var(--text-primary);
+  --control-border: #857d6b;
+  --rule-strong: var(--text-primary);
+  --backdrop: rgb(26 26 26 / 48%);
+  --selected-bg: var(--text-primary);
+  --selected-text: var(--bg-primary);
+  --diagram-fill: var(--bg-surface);
+  --diagram-line: var(--control-border);
+
+  /* Whitespace separates cards; nothing is boxed in. */
+  --grid-gap: 56px 64px;
+  --grid-frame: 0;
+  --grid-fill: transparent;
+  --card-border: 0;
+  --card-padding: 0;
+  --card-bg: transparent;
+  --card-bg-hover: transparent;
+  --filter-gap: 8px;
+  --filter-overlap: 0;
+  --cell-inset: 0;
+  --cell-rule: 0;
 }

@@ -1,0 +1,285 @@
+.diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+.diagram__box {
+  fill: var(--diagram-fill);
+  stroke: var(--diagram-line);
+  stroke-width: 1;
+}
+
+.diagram__link {
+  fill: none;
+  stroke: var(--diagram-line);
+  stroke-width: 1;
+}
+
+.diagram__arrow {
+  fill: var(--accent-primary);
+}
+
+.diagram__title,
+.diagram__lane {
+  fill: var(--text-primary);
+}
+
+.diagram__title {
+  font-weight: 600;
+}
+
+.diagram__detail,
+.diagram__label {
+  fill: var(--text-secondary);
+}
+
+/* Lifts labels off any line they cross. */
+.diagram__label {
+  paint-order: stroke;
+  stroke: var(--bg-primary);
+  stroke-width: 6;
+}
+
+.diagram__rule {
+  stroke: var(--accent-primary);
+  stroke-width: 1;
+}
+
+.case {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(960px, 100%);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-left: 1px solid var(--rule-strong);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.case::backdrop {
+  background: var(--backdrop);
+}
+
+.case__content {
+  container-type: inline-size;
+  min-height: 100%;
+  padding: 0 clamp(20px, 5vw, 56px) 72px;
+}
+
+.case__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-inline: calc(-1 * clamp(20px, 5vw, 56px));
+  padding: 12px clamp(20px, 5vw, 56px);
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
+}
+
+.case__meta {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.case__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.case__close:hover {
+  border-color: var(--text-primary);
+}
+
+.case__intro {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: clamp(32px, 6vw, 56px) 0;
+}
+
+.case__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem);
+  font-weight: var(--display-weight);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+/* Focused by script when the dialog opens; it is not a control. */
+.case__title:focus {
+  outline: none;
+}
+
+.case__tagline {
+  max-width: 52ch;
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.case__part {
+  display: grid;
+  gap: 16px;
+  padding: 28px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.case__heading {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.case__part-body {
+  min-width: 0;
+}
+
+.case__part-body p,
+.case__list,
+.case__choices,
+.case__results {
+  margin: 0;
+}
+
+.case__part-body p,
+.case__list,
+.case__choices dd {
+  max-width: 62ch;
+}
+
+.case__list {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+}
+
+.case__choices {
+  display: grid;
+  gap: 20px;
+}
+
+.case__choices dt {
+  font-weight: 600;
+}
+
+.case__choices dd {
+  margin: 4px 0 0;
+}
+
+.case__result {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.case__result:first-child {
+  padding-top: 0;
+}
+
+.case__result:last-child {
+  border-bottom: 0;
+}
+
+.case__result dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: right;
+}
+
+.case .diagram--wide {
+  display: none;
+}
+
+/* Full screen, so there is no edge to mark. */
+@media (max-width: 960px) {
+  .case {
+    border-left: 0;
+  }
+}
+
+@container (min-width: 700px) {
+  .case__part {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  /* The drawing needs the full width to keep its text readable. */
+  .case__part:has(.diagram) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .case .diagram--wide {
+    display: block;
+  }
+
+  .case .diagram--tall {
+    display: none;
+  }
+}
+
+.profile :is(button, a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .case,
+  .case::backdrop {
+    opacity: 0;
+    transition:
+      opacity 160ms ease-out,
+      transform 160ms ease-out,
+      overlay 160ms allow-discrete,
+      display 160ms allow-discrete;
+  }
+
+  .case {
+    transform: translateX(32px);
+  }
+
+  .case[open],
+  .case[open]::backdrop {
+    opacity: 1;
+  }
+
+  .case[open] {
+    transform: none;
+  }
+
+  @starting-style {
+    .case[open],
+    .case[open]::backdrop {
+      opacity: 0;
+    }
+
+    .case[open] {
+      transform: translateX(32px);
+    }
+  }
+}
