@@ -12,10 +12,20 @@
   font-size: 0.9375rem;
 }
 
+/* The favicon's shape in the theme's own colour. The file itself follows the system theme. */
 .nav__brand {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-weight: 600;
+  flex: none;
+  width: 46px;
+  height: 32px;
+  background: var(--text-primary);
+  mask: url('/favicon.svg') center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .nav__brand {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 .nav__controls {

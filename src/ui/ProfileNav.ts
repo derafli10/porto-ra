@@ -2,7 +2,7 @@ import { HERO } from '../data/portfolio-data'
 import type { TextKey } from '../i18n/I18nManager'
 import { element } from './dom'
 import { createLanguageSwitcher } from './LanguageSwitcher'
-import { content, label as labelled, labelAttribute } from './text'
+import { label as labelled, labelAttribute } from './text'
 
 export interface NavTarget {
   section: HTMLElement
@@ -55,7 +55,10 @@ export function createProfileNav(
     controls.append(cv)
   }
   controls.append(toggle, menu)
-  header.append(content('p', 'nav__brand', HERO.brand), controls)
+  const brand = element('div', 'nav__brand')
+  brand.role = 'img'
+  brand.ariaLabel = HERO.name
+  header.append(brand, controls)
   return header
 }
 

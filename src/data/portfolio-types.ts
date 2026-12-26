@@ -93,7 +93,6 @@ export interface HeroCopy {
 }
 
 export interface Hero {
-  brand: LocalizedText
   name: string
   role: LocalizedText
   study: LocalizedText

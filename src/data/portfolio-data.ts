@@ -21,7 +21,6 @@ import type {
  */
 
 export const HERO: Hero = {
-  brand: same('RAFLIZA.DEV'),
   name: 'Rafliza Ardiansa',
   role: {
     en: 'Software & Hardware Engineer',
