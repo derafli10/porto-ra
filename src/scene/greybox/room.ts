@@ -34,15 +34,15 @@ export function createRoom(m: GreyboxMaterials): Group {
   return room
 }
 
-/** Tops out at 0.95 m so the backrest stays below the camera on the way round. */
+/** A raised seat for the high desk. Tops out at 0.98 m to stay below the K4 frame. */
 function createChair(m: GreyboxMaterials): Group {
   const chair = new Group()
   chair.name = 'CHAIR'
   chair.add(
     cylinder('CHAIR_BASE', 0.28, 0.04, [0, 0.02, 0], m.metal),
-    cylinder('CHAIR_COLUMN', 0.03, 0.4, [0, 0.24, 0], m.metal),
-    box('CHAIR_SEAT', [0.48, 0.07, 0.46], [0, 0.46, 0], m.device),
-    box('CHAIR_BACK', [0.44, 0.42, 0.05], [0, 0.74, 0.25], m.device),
+    cylinder('CHAIR_COLUMN', 0.03, 0.545, [0, 0.3125, 0], m.metal),
+    box('CHAIR_SEAT', [0.48, 0.07, 0.46], [0, 0.62, 0], m.device),
+    box('CHAIR_BACK', [0.44, 0.36, 0.05], [0, 0.8, 0.25], m.device),
   )
   return chair
 }

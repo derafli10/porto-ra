@@ -59,6 +59,18 @@ export class DebugPanel {
       set dollyZ(dollyZ: number) {
         rig.setPose({ dollyZ })
       },
+      get height() {
+        return rig.pose.height
+      },
+      set height(height: number) {
+        rig.setPose({ height })
+      },
+      get pitch() {
+        return rig.pose.pitch
+      },
+      set pitch(pitch: number) {
+        rig.setPose({ pitch })
+      },
       get fov() {
         return rig.pose.fov
       },
@@ -92,6 +104,8 @@ export class DebugPanel {
     const manual = [
       folder.add(pose, 'yaw', 0, Math.PI * 2, 0.01).name('yaw (rad)'),
       folder.add(pose, 'dollyZ', -1.1, 1.4, 0.01).name('dollyZ (m)'),
+      folder.add(pose, 'height', 0.9, 1.8, 0.01).name('height (m)'),
+      folder.add(pose, 'pitch', -0.6, 0.6, 0.01).name('pitch (rad)'),
       folder.add(pose, 'fov', 30, 70, 1).name('fov (deg)'),
     ]
     for (const controller of manual) controller.decimals(2).listen().disable()

@@ -1,5 +1,6 @@
 import { Box3, MathUtils, Vector3 } from 'three'
 import type { Object3D, PerspectiveCamera } from 'three'
+import { MONITOR_CENTER_Y } from './layout'
 
 /** The monitor as the camera rig sees it, in metres. */
 export interface ScreenTarget {
@@ -7,10 +8,17 @@ export interface ScreenTarget {
   height: number
   /** From the chair pivot to the screen surface. */
   distance: number
+  /** Height of the screen centre above the floor. */
+  centerY: number
 }
 
 /** PRD 01 dimensions, used when the mesh is missing. */
-const PRD_SCREEN: Readonly<ScreenTarget> = { width: 0.6, height: 0.34, distance: 1.2 }
+const PRD_SCREEN: Readonly<ScreenTarget> = {
+  width: 0.6,
+  height: 0.34,
+  distance: 1.2,
+  centerY: MONITOR_CENTER_Y,
+}
 
 /** Goes 1% past exact cover so rounding can never reveal the bezel. */
 const OVERSCAN = 1.01
@@ -21,7 +29,12 @@ export function measureScreen(screen: Object3D | undefined, pivotZ: number): Scr
   screen.updateWorldMatrix(true, false)
   const bounds = new Box3().setFromObject(screen)
   const size = bounds.getSize(new Vector3())
-  return { width: size.x, height: size.y, distance: pivotZ - bounds.max.z }
+  return {
+    width: size.x,
+    height: size.y,
+    distance: pivotZ - bounds.max.z,
+    centerY: (bounds.min.y + bounds.max.y) / 2,
+  }
 }
 
 /** Distance at which `width` spans the viewport horizontally. */

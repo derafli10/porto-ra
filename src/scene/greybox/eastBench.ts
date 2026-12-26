@@ -1,13 +1,12 @@
 import { Group } from 'three'
 import { MESH } from '../contracts'
+import { DESK_TOP_Y, STM32_CENTER_Y } from '../layout'
 import type { GreyboxMaterials } from '../materials'
 import { box, cylinder, plane } from './primitives'
-import { createTable, DESK_TOP } from './table'
+import { createTable } from './table'
 
-/** Eye height, for the same reason as the main monitor: the rig has no pitch. */
-const UNIT_Y = 1.25
 const UNIT_SIZE = [0.22, 0.16, 0.08] as const
-const SHELF_TOP = UNIT_Y - UNIT_SIZE[1] / 2
+const SHELF_TOP = STM32_CENTER_Y - UNIT_SIZE[1] / 2
 const OLED_SIZE = [0.08, 0.05] as const
 
 export function createEastBench(m: GreyboxMaterials): Group {
@@ -16,10 +15,10 @@ export function createEastBench(m: GreyboxMaterials): Group {
   zone.add(createTable('HARDWARE_BENCH', m), createInstrumentShelf(m), createStm32Unit(m))
 
   zone.add(
-    box('BREADBOARD', [0.17, 0.012, 0.06], [0.08, DESK_TOP + 0.006, 0.18], m.prop),
-    box('DEV_BOARD', [0.07, 0.01, 0.05], [-0.1, DESK_TOP + 0.005, 0.18], m.pcb),
-    box('MULTIMETER', [0.08, 0.035, 0.16], [0.42, DESK_TOP + 0.0175, 0.14], m.device),
-    cylinder('SOLDER_SPOOL', 0.035, 0.05, [-0.45, DESK_TOP + 0.025, 0.12], m.metal),
+    box('BREADBOARD', [0.17, 0.012, 0.06], [0.08, DESK_TOP_Y + 0.006, 0.18], m.prop),
+    box('DEV_BOARD', [0.07, 0.01, 0.05], [-0.1, DESK_TOP_Y + 0.005, 0.18], m.pcb),
+    box('MULTIMETER', [0.08, 0.035, 0.16], [0.42, DESK_TOP_Y + 0.0175, 0.14], m.device),
+    cylinder('SOLDER_SPOOL', 0.035, 0.05, [-0.45, DESK_TOP_Y + 0.025, 0.12], m.metal),
   )
   return zone
 }
@@ -28,8 +27,8 @@ function createInstrumentShelf(m: GreyboxMaterials): Group {
   const shelf = new Group()
   shelf.name = 'INSTRUMENT_SHELF'
   const board = 0.02
-  const postHeight = SHELF_TOP - board - DESK_TOP
-  const postY = DESK_TOP + postHeight / 2
+  const postHeight = SHELF_TOP - board - DESK_TOP_Y
+  const postY = DESK_TOP_Y + postHeight / 2
   const scopeY = SHELF_TOP + 0.09
   shelf.add(
     box('SHELF_BOARD', [1.2, board, 0.26], [0, SHELF_TOP - board / 2, -0.04], m.furniture),
@@ -46,7 +45,7 @@ function createInstrumentShelf(m: GreyboxMaterials): Group {
 function createStm32Unit(m: GreyboxMaterials): Group {
   const unit = new Group()
   unit.name = MESH.stm32Monitor
-  unit.position.y = UNIT_Y
+  unit.position.y = STM32_CENTER_Y
   const front = UNIT_SIZE[2] / 2
   unit.add(
     box('STM32_ENCLOSURE', UNIT_SIZE, [0, 0, 0], m.prop),
