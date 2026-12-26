@@ -1,5 +1,10 @@
 # Credits
 
+## 3D models
+
+The models in `public/models` are original work, built by the scripts in `scripts/blender`.
+They use no third-party models or textures.
+
 ## Fonts
 
 Latin subsets in `public/fonts/`, taken unmodified from the `@fontsource` 6.0.0

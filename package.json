@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "verify": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "models": "node scripts/build-models.mjs",
     "audit:assets": "node scripts/audit-assets.mjs"
   },
   "dependencies": {

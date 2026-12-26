@@ -32,3 +32,8 @@ ehthumbs.db
 Desktop.ini
 *~
 *.tmp
+
+# Built by npm run models -- --blend
+*.blend
+*.blend1
+__pycache__

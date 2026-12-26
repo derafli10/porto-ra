@@ -7,6 +7,7 @@ Three.js, GSAP and Lenis.
 npm install
 npm run dev            # http://localhost:5173, add ?debug=true for the scene inspector
 npm run verify         # type check and production build
+npm run models         # rebuild the 3D models, needs Blender 5.3
 npm run audit:assets   # sizes, textures, draw calls and mesh names, after a build
 ```
 
@@ -21,8 +22,21 @@ in `src/i18n`.
 
 ## 3D models
 
-Put `.glb` files in `public/models`. Until then the greybox is shown. PRD 06 expects
-`desk-scene.glb`, `server-rack.glb` and `stm32-monitor.glb`.
+The three files in `public/models` are built by the scripts in `scripts/blender`. The rack
+and the STM32 unit are stand-ins until the real homelab and KiCad board are modelled. If a
+file is missing, its part of the room falls back to the greybox.
+
+```sh
+npm run models                    # all three
+npm run models -- stm32 --draft   # one of stm32, rack, desk, with quick grainy shadows
+npm run models -- --blend         # also saves editable .blend files next to the scripts
+```
+
+Set `BLENDER` to the program's full path if it is not found. Colours are at the top of
+`kit.py`. Desk and screen heights come from `src/scene/layout.ts`. The command overwrites
+`public/models`, so once you edit a model by hand, leave it out of the build.
+
+To model or export by hand:
 
 1. Work in metres, at the real position in the room. Apply scale before exporting. In
    Blender's axes the monitor is at X 0, Y 1.2, Z 1.25.
@@ -38,12 +52,10 @@ Put `.glb` files in `public/models`. Until then the greybox is shown. PRD 06 exp
    | `SERVER_RACK`, `STM32_MONITOR` | Centre within 10 cm |
    | `SERVER_LED_01`, `_02`, ... | At least one, with a standard material |
 
-4. Bake the lighting. Lights and cameras in the file are ignored.
-5. Compress it, then run the audit:
-
-   ```sh
-   npx @gltf-transform/cli optimize in.glb public/models/desk-scene.glb --compress meshopt --texture-compress webp --texture-size 1024 --instance false --join false --flatten false --simplify false
-   ```
+4. Bake contact shadows into the base colour, not the light itself: the room keeps its own
+   lights, and the red alert has to tint everything. Lights and cameras are ignored.
+5. Export as glTF Binary from Blender with Meshopt compression on, extension
+   `EXT_meshopt_compression`, and images as WebP. Then run the audit.
 
 A model that breaks a rule is refused, and the console says why in development.
 
