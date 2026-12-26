@@ -52,7 +52,7 @@ The first Blender step starts from nothing and overwrites `blender/workspace_wip
 save hand edits under another name. It also writes `public/env/workspace.hdr`, which metal
 reflects.
 
-The second adds the door, wall panel, shelves, cables and small props. It replaces only what
+The second adds the door, wall panel, shelves, cables, bench tools and the computer. It replaces only what
 it made itself, so it can run again after hand edits. It refuses to save if something new
 cuts into the scene, floats, or covers the monitor, rack, STM32 unit or window anywhere along
 the scroll. The camera path in it is a copy of `src/scene/cameraKeyframes.ts`: change both.

@@ -12,7 +12,7 @@ const MODELS = {
   stm32: { file: 'stm32-monitor', names: ['STM32_MONITOR', 'HEALTH_OLED_SCREEN'] },
   rack: { file: 'server-rack', names: ['SERVER_RACK', 'SERVER_LED_01'] },
   desk: { file: 'desk-scene', names: ['ROOM', 'ZONE_NORTH', 'MONITOR_SCREEN', 'ZONE_SOUTH', 'BACK_WALL_WINDOW'] },
-  dressing: { file: 'room-dressing', names: ['ROOM_DRESSING'] },
+  dressing: { file: 'room-dressing', names: ['ROOM_DRESSING', 'BENCH_TOOLS', 'COMPUTER_SET'] },
 }
 const USUAL_PLACES = [
   'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe',

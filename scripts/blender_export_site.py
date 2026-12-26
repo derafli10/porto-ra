@@ -39,8 +39,10 @@ MODELS = {
     "dressing": (("lightmap_dressing", 2048, 0.2, 0.35, 1.2, 0.7, None),),
 }
 TAG = "set_dressing"
-# Models whose parts become one object, because nothing on the site looks for them by name.
-JOINED = {"dressing": "ROOM_DRESSING"}
+# Dressing becomes one object per cluster, because nothing on the site looks for its parts by
+# name. Not one in all: positions are rounded more the further they are from their object's
+# centre, and four metres out that eats details under a millimetre.
+JOINED = {"room": "ROOM_DRESSING", "bench": "BENCH_TOOLS", "computer": "COMPUTER_SET"}
 # These stay separate, because the site looks for them by name.
 NAMED = ("MONITOR_SCREEN", "HEALTH_OLED_SCREEN", "BACK_WALL_WINDOW", "SERVER_LED_")
 
@@ -61,6 +63,10 @@ DENSITY = {
     "DOOR_METAL": 0.9, "WALL_SHELVES": 0.6, "WALL_SHELVES_METAL": 0.4, "SKIRTING": 0.2, "PARTS_BOX": 0.7,
     "PLANT_LEAVES": 0.8, "PLANT_SOIL": 0.6, "PLANT_POT": 0.6, "CONDUIT": 0.4, "CONDUIT_METAL": 0.5,
     "RACK_CABLES": 0.3, "POWER_STRIP": 0.4,
+    # The STM32 close-up sees these two from 40 cm, the other tools only from across the bench.
+    "FLUSH_CUTTER": 2.2, "FLUSH_CUTTER_METAL": 2.2, "SOLDER_REEL": 2.0, "SOLDER_REEL_METAL": 2.0,
+    "ESD_MAT": 0.6, "LOGIC_ANALYZER": 1.2, "SCREWDRIVER": 1.2, "TWEEZERS": 3.5, "SOLDERING_STATION": 0.8, "SOLDERING_STAND": 0.7,
+    "COMPUTER": 0.3, "COMPUTER_METAL": 0.25, "COMPUTER_CABLES": 0.3,
 }
 # The same for a material wherever it is used: the felt shows only between the slats.
 MATERIAL_DENSITY = {"felt": 0.12}
@@ -467,10 +473,17 @@ def main():
         outputs += made
         separate += named
 
-    if model in JOINED:
-        whole = join([obj for obj, *_ in outputs], JOINED[model])
-        merge_materials(whole)
-        outputs = [(whole, JOINED[model], Vector())]
+    if model == "dressing":
+        clusters = {}
+        for obj, name, _ in outputs:
+            clusters.setdefault(JOINED[find_part(name)[TAG]], []).append(obj)
+        outputs = []
+        for name, parts in clusters.items():
+            whole = join(parts, f"out_{name}")
+            merge_materials(whole)
+            points = [v.co for v in whole.data.vertices]
+            center = Vector([(min(p[i] for p in points) + max(p[i] for p in points)) / 2 for i in range(3)])
+            outputs.append((whole, name, center))
 
     results = {}
     keep = set()

@@ -1,4 +1,4 @@
-"""Adds the door, wall panel, shelves, cables and small props to blender/workspace_wip.blend.
+"""Adds the door, wall panel, shelves, cables, bench tools and computer to workspace_wip.blend.
 
     python scripts/fetch_polyhaven_assets.py
     blender --background --factory-startup --python scripts/blender_set_dressing.py -- --previews
@@ -30,11 +30,18 @@ from blender_assemble_scene import (  # noqa: E402
     CACHE, DYNAMIC, METALS, OUTPUT, REFERENCE, SCREENS, SLACK, STATIC, bounds, bounds_local, box_uv, colour_image,
     edit_pixels, evaluated_mesh, import_meshes, join, lighten, move_to, paint_all, render_previews, soften, split_metal,
 )
-from kit import SURFACES, TO_BLENDER, Part, linear, move, principled, skin, turn  # noqa: E402
+from kit import GLOWS, SURFACES, TO_BLENDER, Part, linear, move, principled, skin, turn  # noqa: E402
 
 TAG = "set_dressing"
 TEXTURES = ROOT / "blender" / "textures"
-TRIANGLES_ADDED = 15_000
+# What each cluster may add. Everything not named here belongs to the room. The export makes
+# one object of each, see JOINED in blender_export_site.py.
+CLUSTERS = {
+    "bench": (5_000, ("ESD_MAT", "SOLDERING_STAND", "SOLDERING_IRON", "SOLDERING_STATION", "SOLDER_REEL", "FLUSH_CUTTER", "TWEEZERS",
+                            "SCREWDRIVER", "LOGIC_ANALYZER")),
+    "computer": (3_000, ("COMPUTER", "COMPUTER_CABLES")),
+    "room": (15_000, ()),
+}
 TRIANGLES_TOTAL = 100_000
 
 # The room, from src/scene/greybox/room.ts.
@@ -52,9 +59,13 @@ SHELF_WIDTH, SHELF_DEPTH, SHELF_THICK = 0.75, 0.2, 0.028
 OUTLET_X, OUTLET_Y = 0.45, 0.35
 STRIP_X, STRIP_Z = 0.35, -1.62
 GROMMET = (0.30, -1.44)
+MAT = (0.475, 0.785, 1.168, 1.425)  # left and right edge along Z, front and back along X
+# Two centimetres from the desk's right leg, and clear of the power strip behind it.
+PC_SIZE = (0.21, 0.45, 0.43)
+PC_X, PC_Z = 0.600, -1.185
 HAIR = 0.0003  # metres of air under anything that lies on a surface
 
-SURFACES.update({
+OWN_SURFACES = {
     "door_paint": (0x34373B, 0.62, 0.0),
     "steel_black": (0x141517, 0.55, 0.0),
     "plate_black": (0x1B1C1F, 0.5, 0.0),
@@ -63,17 +74,30 @@ SURFACES.update({
     "cable_black": (0x101113, 0.7, 0.0),
     "cable_grey": (0x4A4D52, 0.7, 0.0),
     "planter": (0x26282B, 0.8, 0.0),
+    "silicone": (0x2A3037, 0.85, 0.0),
+    "grip_red": (0x7A2E2A, 0.7, 0.0),
+    "case_black": (0x1D1E21, 0.6, 0.0),
+    "smoked_glass": (0x0A0C0E, 0.22, 0.5),
     "gunmetal": (0x5A5E64, 0.36, 0.8),
     "galvanised": (0x70747A, 0.45, 0.75),
     "bracket": (0x24262A, 0.42, 0.6),
-})
-METALS |= {"gunmetal", "galvanised", "bracket"}
+}
+SURFACES.update(OWN_SURFACES)
+GLOWS.update({"power_led": (0x20242A, 0xE8EDF2, 1.0)})
+METALS |= {"gunmetal", "galvanised", "bracket", "smoked_glass"}
 
 # What the visitor scrolls to. Nothing made here may cover it at any scroll position.
 HEROES = ("MONITOR", "MONITOR_SCREEN", "SERVER_RACK", "STM32_MONITOR", "STM32_METAL", "HEALTH_OLED_SCREEN", "BACK_WALL_WINDOW")
 # The plug and cable stand in front of the unit's own USB-C port. The display stays clear.
 ALLOWED = {(cable, unit) for cable in ("USB_C_CABLE", "USB_C_CABLE_METAL") for unit in ("STM32_MONITOR", "STM32_METAL")}
 CAMERA_ROOM = 0.25  # metres
+
+
+CLUSTER_OF = {part: cluster for cluster, (_, parts) in CLUSTERS.items() for part in parts}
+
+
+def cluster(name):
+    return CLUSTER_OF.get(name.removesuffix("_METAL"), "room")
 
 
 def fail(message):
@@ -108,7 +132,7 @@ class Dressing:
         obj.parent = above
         obj.matrix_parent_inverse = Matrix.Identity(4)
         obj.location = point - above.matrix_world.translation
-        obj[TAG] = True
+        obj[TAG] = cluster(obj.name)
         obj.data[TAG] = True
         bpy.context.view_layer.update()
         self.objects.append(obj)
@@ -729,6 +753,346 @@ def build_power_strip(dressing):
     dressing.rests.append((dressing.finish(strip, "ROOM"), FLOOR, "the floor"))
 
 
+# The bench tools
+
+
+def bench_heights():
+    """Surfaces the tools stand on: the bench, its fabric mat and the instrument shelf."""
+    bench = bounds(bpy.data.objects["REF_HARDWARE_BENCH_TOP"])[1].z
+    return bench, bench + 0.003, bounds(bpy.data.objects["REF_SHELF_BOARD"])[1].z
+
+
+def flat(x, height, z, yaw):
+    """Local axes for something lying down: X is up, Y points at the visitor, Z to their right."""
+    return move(x, height, z) @ turn("y", yaw) @ turn("z", 90)
+
+
+def tilted_tube(part, axis, start, points, material, sides=12):
+    """A turned shape along `axis` from (radius, distance) points."""
+    direction = Vector(axis).normalized()
+    side = direction.orthogonal().normalized()
+    other = direction.cross(side)
+    angles = [2 * math.pi * i / sides for i in range(sides)]
+    loops = [[Vector(start) + direction * at + radius * (math.cos(a) * side + math.sin(a) * other) for a in angles]
+             for radius, at in points]
+    part.add(skin(loops, capped=True), material)
+
+
+def build_work_mat(dressing):
+    """Silicone, with parts trays along its right edge."""
+    bench, _, _ = bench_heights()
+    mat = Part("ESD_MAT")
+    left, right, front, back = MAT
+    thick = 0.0025
+    mat.box((back - front, thick, right - left), ((front + back) / 2, bench + thick / 2 + HAIR, (left + right) / 2),
+            "silicone", bevel=0.0012, segments=2, hide=("-y",))
+    top = bench + thick + HAIR
+    lip, wide = 0.005, 0.066
+    middle = right - 0.008 - wide / 2
+    deep = (back - front - 0.02) / 3
+    for i in range(3):
+        x = front + 0.01 + (i + 0.5) * deep
+        for side in (-1, 1):
+            mat.box((deep, lip, 0.0035), (x, top + lip / 2 - 0.0002, middle + side * (wide - 0.0035) / 2), "silicone", hide=("-y",))
+        mat.box((deep - 0.0035, 0.0008, wide - 0.007), (x, top + 0.0003, middle), "felt", hide=("-y",))
+    for i in range(4):
+        mat.box((0.0035, lip, wide), (front + 0.01 + i * deep, top + lip / 2 - 0.0002, middle), "silicone", hide=("-y",))
+    # Loose parts: resistors, small chips and a pair of headers.
+    for i, (along, across, yaw) in enumerate(((0.3, -0.012, 20), (0.55, 0.008, -35), (0.7, -0.005, 70))):
+        mat.box((0.007, 0.0024, 0.0024), (front + 0.01 + along * deep, top + 0.0015, middle + across), "shell", hide=("-y",), rotate=turn("y", yaw))
+    for along, across, yaw in ((1.35, -0.01, 12), (1.6, 0.011, -28)):
+        mat.box((0.009, 0.0026, 0.007), (front + 0.01 + along * deep, top + 0.0016, middle + across), "steel_black", hide=("-y",), rotate=turn("y", yaw))
+    for along, across, yaw in ((2.35, 0.006, 8), (2.65, -0.01, 40)):
+        mat.box((0.02, 0.006, 0.0025), (front + 0.01 + along * deep, top + 0.0032, middle + across), "amber", hide=("-y",), rotate=turn("y", yaw))
+    dressing.rests.append((dressing.finish(mat, "ROOM"), bench, "the bench"))
+    return top
+
+
+def build_soldering(dressing, top):
+    bench, _, shelf = bench_heights()
+    x, z = 1.355, 0.532
+    stand = Part("SOLDERING_STAND")
+    base = top + HAIR
+    stand.box((0.105, 0.012, 0.118), (x, base + 0.006, z + 0.028), "plate_black", bevel=0.003, segments=2, hide=("-y",))
+    # The coil leans towards the visitor, on a bent rod.
+    axis = Vector((-0.80, 0.60, 0)).normalized()
+    low = Vector((x + 0.034, base + 0.030, z))
+    side, up = Vector((0, 0, 1)), Vector((0.60, 0.80, 0)).normalized()
+    turns, length, around = 7, 0.066, 9
+    coil = []
+    for i in range(turns * around + 1):
+        share = i / (turns * around)
+        angle = 2 * math.pi * i / around
+        radius = 0.0064 + (0.0045 * max(0, share - 0.6) / 0.4)
+        coil.append(low + axis * (length * share) + radius * (math.cos(angle) * side + math.sin(angle) * up))
+    stand.tube(coil, 0.0011, "metal", sides=4, steps=1)
+    foot = low + axis * (length * 0.5) - up * 0.0078
+    stand.tube([(foot.x + 0.012, base + 0.0115, z), (foot.x + 0.011, foot.y - 0.02, z), (foot.x, foot.y, z)], 0.0022, "metal", sides=6, steps=2)
+    # Brass wool in a steel cup.
+    cup = (x + 0.004, z + 0.064)
+    stand.ring(0.0195, 0.018, 0.02, (cup[0], base + 0.0215, cup[1]), "gunmetal", axis="y", sides=16)
+    wool = bmesh.new()
+    bmesh.ops.create_icosphere(wool, subdivisions=2, radius=0.0165)
+    for index, vertex in enumerate(wool.verts):
+        vertex.co *= 1 + 0.3 * math.sin(index * 12.9898)
+        vertex.co = Vector((cup[0] + vertex.co.x * 0.88, base + 0.0245 + vertex.co.y * 0.62, cup[1] + vertex.co.z * 0.88))
+    stand.add(wool, "gold")
+    dressing.rests.append((dressing.finish(stand, "ROOM"), top, "the silicone mat"))
+
+    iron = Part("SOLDERING_IRON")
+    tip = low + axis * 0.004
+    tilted_tube(iron, axis, tip, ((0.0005, 0), (0.0021, 0.011), (0.0021, 0.022), (0.0040, 0.023), (0.0040, 0.0665)), "metal", 10)
+    tilted_tube(iron, axis, tip, ((0.0062, 0.0668), (0.0098, 0.071), (0.0098, 0.079), (0.0074, 0.086), (0.0092, 0.128), (0.0088, 0.158),
+                                  (0.0052, 0.168), (0.0034, 0.176)), "rubber", 12)
+    tilted_tube(iron, axis, tip, ((0.0101, 0.0735), (0.0101, 0.0765)), "amber", 12)
+    # Its cord lies on the mat and ends in the little power box behind.
+    box = (1.372, 0.657)
+    end = tip + axis * 0.174
+    cable(dressing, iron, [
+        tuple(end), tuple(end + axis * 0.02 + Vector((0, -0.004, 0.006))), (end.x - 0.012, end.y - 0.055, z + 0.034),
+        (end.x + 0.004, top + 0.03, z + 0.066), lies(end.x + 0.042, top, z + 0.092), lies(1.292, top, 0.651),
+        (box[0] - 0.052, top + 0.011, box[1]), (box[0] - 0.041, top + 0.0155, box[1]),
+    ], 0.0019, "cable_black", steps=3)
+    dressing.finish(iron, "ROOM")
+
+    station = Part("SOLDERING_STATION")
+    station.box((0.08, 0.044, 0.062), (box[0], base + 0.022, box[1]), "plate_black", bevel=0.004, segments=2, hide=("-y",))
+    front = box[0] - 0.04
+    station.cylinder(0.0085, 0.008, (front - 0.004, base + 0.029, box[1] + 0.014), "steel_black", axis="x", sides=14, bevel=0.001)
+    station.box((0.0008, 0.013, 0.022), (front - 0.0003, base + 0.030, box[1] - 0.013), "felt")
+    station.box((0.0008, 0.0012, 0.011), (front - 0.0009, base + 0.030, box[1] - 0.013), "amber")
+    # The mains lead goes over the back of the bench and is clipped to its underside.
+    under = bounds(bpy.data.objects["REF_HARDWARE_BENCH_TOP"])[0].z
+    edge = bounds(bpy.data.objects["REF_HARDWARE_BENCH_TOP"])[1].x
+    lane = 0.662
+    cable(dressing, station, [
+        (box[0] + 0.0395, base + 0.013, lane), (box[0] + 0.052, base + 0.010, lane), lies(1.458, bench, lane), lies(1.64, bench, lane - 0.003),
+        lies(edge - 0.005, bench, lane), (edge + 0.0045, bench + 0.0012, lane), (edge + 0.0066, bench - 0.009, lane),
+        (edge + 0.0066, under - 0.004, lane), (edge + 0.0005, under - 0.012, lane), (edge - 0.012, under - 0.0085, lane),
+    ], 0.0021, "cable_black", steps=2)
+    station.box((0.016, 0.0115, 0.013), (edge - 0.014, under - 0.0062, lane), "rubber", bevel=0.0015)
+    dressing.finish(station, "ROOM")
+
+    # On the shelf next to the unit, where the close-up shows it.
+    spool = Part("SOLDER_REEL")
+    x, z = 1.600, 0.232
+    base = shelf + HAIR
+    for y in (0.0015, 0.0315):
+        spool.cylinder(0.0235, 0.003, (x, base + y, z), "steel_black", sides=20)
+    wound = [(0.0182 + 0.0011 * (i % 2), 0.0031 + i * 0.00268) for i in range(11)]
+    spool.lathe(wound, (x, base, z), "metal", sides=16)
+    spool.cylinder(0.0062, 0.0004, (x, base + 0.0331, z), "void", sides=12, hide=("-y",))
+    spool.tube([(x - 0.0184, base + 0.026, z - 0.004), (x - 0.024, base + 0.026, z + 0.007), (x - 0.030, base + 0.013, z + 0.015),
+                (x - 0.036, base + 0.0040, z + 0.017), (x - 0.042, base + 0.0014, z + 0.015), (x - 0.050, base + 0.0014, z + 0.010)],
+               0.0007, "metal", sides=4, steps=3)
+    dressing.rests.append((dressing.finish(spool, "ROOM"), shelf, "the instrument shelf"))
+
+
+def build_cutter(dressing):
+    """Flush cutters, lying next to the unit with the jaws away from the visitor."""
+    _, _, shelf = bench_heights()
+    tool = Part("FLUSH_CUTTER", flat(1.513, shelf + HAIR, 0.200, 5))
+    thick = 0.0056
+    for side in (-1, 1):
+        handle = [(thick, 0.008, side * 0.0048), (thick, 0.022, side * 0.0105), (thick, 0.045, side * 0.0165),
+                  (thick, 0.066, side * 0.0160), (thick, 0.082, side * 0.0125)]
+        tool.tube(handle, 0.0052, "grip_red", sides=8, steps=3)
+        # Half of the head: a broad cheek that narrows to the cutting edge.
+        cheek = [(side * 0.0004, -0.030), (side * 0.0030, -0.029), (side * 0.0088, -0.012), (side * 0.0086, 0.002), (side * 0.0062, 0.013),
+                 (side * 0.0004, 0.013)]
+        tool.prism(cheek if side > 0 else cheek[::-1], 0.0085, "gunmetal", x=thick, bevel=0.0008)
+    tool.cylinder(0.0048, 0.0112, (thick, 0.002, 0), "metal", axis="x", sides=14, bevel=0.0008)
+    dressing.rests.append((dressing.finish(tool, "ROOM"), shelf, "the instrument shelf"))
+
+
+def build_hand_tools(dressing, top):
+    tweezers = Part("TWEEZERS", flat(1.232, top + HAIR, 0.566, 78))
+    thick = 0.0035
+    for side in (-1, 1):
+        arm = [(side * 0.0002, 0.058), (side * 0.0016, 0.058), (side * 0.0062, 0.018), (side * 0.0052, -0.022), (side * 0.0014, -0.060),
+               (side * 0.0008, -0.060), (side * 0.0040, -0.022), (side * 0.0050, 0.018)]
+        tweezers.prism(arm if side > 0 else arm[::-1], 0.007, "steel_black", x=thick)
+    dressing.rests.append((dressing.finish(tweezers, "ROOM"), top, "the silicone mat"))
+
+    # Rests on its tip and the front of its grip, so it leans a little.
+    driver = Part("SCREWDRIVER")
+    grip, blade, reach = 0.0052, 0.0011, 0.142
+    yaw = math.radians(84)
+    lean = math.asin((grip - blade) / 0.088)
+    axis = Vector((-math.cos(yaw) * math.cos(lean), math.sin(lean), math.sin(yaw) * math.cos(lean)))
+    start = (1.200, top + blade + HAIR, 0.498)
+    tilted_tube(driver, axis, start, ((blade * 0.6, 0), (blade, 0.004), (blade, 0.012), (0.0016, 0.014), (0.0016, 0.064)), "metal", 8)
+    tilted_tube(driver, axis, start, ((0.0030, 0.063), (0.0046, 0.069), (0.0040, 0.078), (grip, 0.088), (grip, 0.128)), "steel_black", 12)
+    tilted_tube(driver, axis, start, ((0.0040, 0.128), (0.0040, 0.131)), "amber", 12)
+    tilted_tube(driver, axis, start, ((grip, 0.1315), (grip, reach)), "gunmetal", 12)
+    dressing.rests.append((dressing.finish(driver, "ROOM"), top, "the silicone mat"))
+
+
+def build_logic_analyzer(dressing):
+    """A small USB analyser, wired to the breadboard that is already on the bench."""
+    _, mat, _ = bench_heights()
+    x, z = 1.247, 0.262
+    probe = Part("LOGIC_ANALYZER")
+    base = mat + HAIR
+    probe.box((0.028, 0.012, 0.052), (x, base + 0.006, z), "plate_black", bevel=0.0022, segments=2, hide=("-y",))
+    probe.box((0.018, 0.0008, 0.026), (x, base + 0.0124, z + 0.004), "shell", hide=("-y",))
+    probe.box((0.0022, 0.0006, 0.0022), (x + 0.009, base + 0.0122, z - 0.018), "amber", hide=("-y",))
+    probe.box((0.012, 0.0045, 0.014), (x, base + 0.0062, z + 0.0332), "metal", bevel=0.0006)
+    probe.box((0.0095, 0.0014, 0.0006), (x, base + 0.0068, z + 0.0402), "void")
+    probe.box((0.022, 0.0062, 0.004), (x, base + 0.0062, z - 0.0277), "steel_black", bevel=0.0006)
+    holes = mat + 0.00945
+    for i, material in enumerate(("amber", "shell", "cable_grey", "grip_red")):
+        start = (x - 0.0075 + i * 0.005, base + 0.0062, z - 0.0295)
+        end = ((1.3032, 1.3088, 1.3144, 1.3284)[i], holes, 0.1605)
+        lift = 0.016 + 0.004 * ((i * 2) % 3)
+        probe.box((0.0024, 0.0024, 0.007), (start[0], start[1], start[2] - 0.003), "steel_black")
+        probe.tube([(start[0], start[1], start[2] - 0.006), (start[0] + 0.002, start[1] + lift * 0.45, start[2] - 0.022),
+                    ((start[0] + end[0]) / 2 + 0.004, holes + lift, 0.198 - i * 0.002), (end[0], holes + lift * 0.62, 0.1665), end],
+                   0.0009, material, sides=5, steps=3)
+    dressing.rests.append((dressing.finish(probe, "ROOM"), mat, "the bench mat"))
+
+
+# The computer under the desk
+
+
+def build_computer(dressing):
+    width, height, depth = PC_SIZE
+    left, right = PC_X - width / 2, PC_X + width / 2
+    back, front = PC_Z - depth / 2, PC_Z + depth / 2
+    foot = 0.014
+    tall = height - foot
+    middle = foot + tall / 2
+    case = Part("COMPUTER")
+    face = front - 0.024
+    case.box((width, tall, face - back), (PC_X, middle, (face + back) / 2), "case_black", bevel=0.004, segments=2, hide=("-y",))
+    for sx in (-1, 1):
+        for z in (back + 0.05, front - 0.06):
+            case.cylinder(0.014, foot, (PC_X + sx * (width / 2 - 0.028), foot / 2, z), "rubber", sides=12, top=0.017)
+
+    # The front: a surround, a dark mesh behind, and slats in front of it.
+    strip = 0.034
+    case.frame((width, tall), (width - 0.026, tall - strip - 0.03), 0.024, (PC_X, middle, front - 0.012), "case_black", bevel=0.003,
+               hole_center=(0, (0.015 - strip) / 2 - 0.0005), hide=("-z",))
+    low, high = foot + 0.014, height - strip - 0.017
+    case.quad((width - 0.027, high - low + 0.002), (PC_X, (low + high) / 2, face + 0.0012), "void")
+    count = 15
+    for i in range(count):
+        y = low + (i + 0.5) * (high - low) / count
+        case.box((width - 0.0265, 0.0145, 0.004), (PC_X, y, front - 0.0075), "steel_black", hide=("-z", "+x", "-x"), rotate=turn("x", 16))
+
+    # The strip along the top edge of the front.
+    y = height - strip / 2 - 0.0015
+    case.cylinder(0.0085, 0.0022, (right - 0.030, y, front + 0.0006), "gunmetal", axis="z", sides=18, bevel=0.0006, hide=("-z",))
+    case.box((0.0045, 0.0014, 0.0012), (right - 0.052, y, front + 0.0004), "power_led", hide=("-z",))
+    for x in (left + 0.032, left + 0.054):
+        case.frame((0.0152, 0.0078), (0.0130, 0.0056), 0.0014, (x, y, front + 0.0008), "metal", hide=("-z",))
+        case.quad((0.0130, 0.0056), (x, y, front + 0.0008), "void")
+    case.box((0.0092, 0.0034, 0.0010), (left + 0.074, y, front + 0.0004), "void", hide=("-z",))
+    case.cylinder(0.0024, 0.0010, (left + 0.089, y, front + 0.0004), "void", axis="z", sides=10, hide=("-z",))
+
+    # Smoked glass on the side that faces the room, held by four screws.
+    pane = left - 0.0016
+    case.box((0.003, tall - 0.03, face - back - 0.03), (pane, middle, (face + back) / 2), "smoked_glass", bevel=0.001, hide=("+x",))
+    for sy in (-1, 1):
+        for sz in (-1, 1):
+            case.cylinder(0.0052, 0.003, (pane - 0.003, middle + sy * (tall / 2 - 0.029), (face + back) / 2 + sz * ((face - back) / 2 - 0.029)),
+                          "gunmetal", axis="x", sides=10, hide=("+x",))
+    # Vents in the lid.
+    for i in range(9):
+        case.box((width - 0.07, 0.0010, 0.007), (PC_X, height + 0.0005, back + 0.075 + i * 0.0165), "void", hide=("-y",))
+
+    # The back, seen as the visitor turns away from the desk.
+    turned = turn("y", 180)
+
+    def rear(size, x, y, material, out=0.0006, **options):
+        case.box((*size, 0.0012), (x, y, back - out), material, hide=("+z",), **options)
+
+    rear((0.044, 0.152), PC_X - 0.066, height - 0.112, "galvanised")
+    for i, (w, h, down) in enumerate(((0.030, 0.012, 0.050), (0.030, 0.012, 0.070), (0.016, 0.006, 0.088), (0.030, 0.014, 0.106),
+                                      (0.015, 0.014, 0.128), (0.030, 0.012, 0.150), (0.030, 0.010, 0.170))):
+        rear((w, h), PC_X - 0.066, height - down, "void", 0.0014)
+    fan = (PC_X + 0.026, height - 0.092)
+    for radius in (0.052, 0.030):
+        case.ring(radius, radius - 0.004, 0.002, (*fan, back - 0.0012), "steel_black", axis="z", sides=16, rotate=turned)
+    for i in range(6):
+        rear((0.105, 0.012), PC_X - 0.030, height - 0.208 - i * 0.019, "gunmetal")
+    rear((0.150, 0.080), PC_X, foot + 0.054, "plate_black")
+    rear((0.026, 0.020), PC_X - 0.052, foot + 0.054, "void", 0.0014)
+    rear((0.011, 0.018), PC_X - 0.024, foot + 0.054, "amber", 0.0016)
+    case.ring(0.034, 0.030, 0.002, (PC_X + 0.036, foot + 0.054, back - 0.0016), "gunmetal", axis="z", sides=18, rotate=turned)
+    dressing.rests.append((dressing.finish(case, "ROOM"), FLOOR, "the floor"))
+    build_computer_cables(dressing, back, height, foot)
+
+
+def build_computer_cables(dressing, back, height, foot):
+    desk = bounds(bpy.data.objects["MAIN_DESK"])
+    top, under, edge = desk[1].z, desk[0].z, -desk[1].y
+    loom = Part("COMPUTER_CABLES")
+    port_x = PC_X - 0.066
+
+    def socket(index):
+        """A plug standing in the power strip, and the point its lead leaves from."""
+        x = STRIP_X - 0.14 + index * 0.054
+        loom.cylinder(0.0182, 0.03, (x, 0.0425 + 0.0150, STRIP_Z), "rubber", sides=12)
+        return (x, 0.0715, STRIP_Z)
+
+    # Mains, from the supply at the bottom to the strip.
+    inlet = (PC_X - 0.052, foot + 0.054)
+    loom.box((0.022, 0.016, 0.022), (*inlet, back - 0.0146), "rubber", bevel=0.002)
+    x, y, z = socket(4)
+    cable(dressing, loom, [
+        (*inlet, back - 0.024), (inlet[0] - 0.004, inlet[1] - 0.012, back - 0.050), lies(inlet[0] - 0.020, FLOOR, back - 0.090),
+        lies(0.505, FLOOR, -1.535), (0.462, 0.030, -1.555), (x + 0.012, y + 0.018, STRIP_Z + 0.030), (x, y + 0.020, STRIP_Z + 0.004), (x, y - 0.001, STRIP_Z),
+    ], 0.0034, "cable_black", steps=2)
+
+    # Display lead and the monitor's own mains lead run behind the desk's back rail, and come
+    # up behind the monitor's foot, where the opening shot does not see them.
+    rail = -bounds(bpy.data.objects["REF_MAIN_DESK_LEG_1"])[1].y + 0.010
+    riser = 0.512
+    shape = evaluated_mesh(bpy.data.objects["MONITOR"], bpy.context.evaluated_depsgraph_get())
+    tree = BVHTree.FromPolygons([Vector(p) for p in shape[0]], shape[1])
+
+    def monitor_back(x, y):
+        """The outermost point behind a plug, since the back is curved."""
+        spots = [TO_BLENDER @ Vector((x + dx, y + dy, NORTH + 0.03)) for dx in (-0.009, 0, 0.009) for dy in (-0.006, 0, 0.006)]
+        hits = [tree.ray_cast(spot, Vector((0, -1, 0)))[0] for spot in spots]
+        return min(-hit.y for hit in hits) if all(hits) else fail("The monitor's back was not found")
+
+    def along_the_rail(x, y, lane, height_there, radius):
+        """Shared end of both leads: along the rail, up behind the desk, and into the monitor."""
+        depth = monitor_back(x, y)
+        loom.box((0.018, 0.011, 0.024), (x, y, depth - 0.0125 - HAIR), "rubber", bevel=0.0018)
+        loom.box((0.015, 0.008, 0.0014), (x, y, depth - 0.0012), "metal")
+        behind = rail - 0.0022 - radius
+        return [(riser + lane, under - 0.17, behind - 0.006), (riser + lane - 0.004, height_there - 0.030, behind), (riser - 0.034, height_there, behind),
+                (0.30, height_there, behind), (0.075 + lane, height_there, behind - 0.013), (0.012 + lane, height_there + 0.012, edge - 0.012),
+                (lane, top + 0.004, edge - 0.020), (lane, top + 0.090, edge - 0.022), (x * 0.5 + lane * 0.5, y - 0.035, depth - 0.130),
+                (x, y - 0.004, depth - 0.060), (x, y, depth - 0.023)]
+
+    display = height - 0.106
+    loom.box((0.018, 0.0085, 0.026), (port_x, display, back - 0.0162), "rubber", bevel=0.0018)
+    cable(dressing, loom, [
+        (port_x, display, back - 0.027), (port_x - 0.004, display + 0.006, back - 0.056), (riser + 0.006, display + 0.110, back - 0.094),
+        *along_the_rail(0.105, 1.165, 0.005, under - 0.020, 0.0032),
+    ], 0.0032, "cable_black", steps=2)
+    x, y, z = socket(3)
+    cable(dressing, loom, [
+        (x, y - 0.001, z), (x + 0.002, y + 0.030, z), (x + 0.055, 0.190, z + 0.022), (riser - 0.012, 0.440, z + 0.058),
+        *along_the_rail(0.066, 1.130, -0.004, under - 0.029, 0.0030),
+    ], 0.0030, "cable_black", steps=2)
+    # USB to the clip under the desk where the keyboard's lead ends.
+    hub = height - 0.050
+    loom.box((0.014, 0.0062, 0.020), (port_x, hub, back - 0.0132), "rubber", bevel=0.0012)
+    clip = (0.42, under - 0.0055 - HAIR, GROMMET[1])
+    cable(dressing, loom, [
+        (port_x, hub, back - 0.021), (port_x - 0.003, hub + 0.012, back - 0.050), (riser + 0.014, 0.560, back - 0.070), (riser + 0.012, 0.790, back - 0.062),
+        (0.488, under - 0.022, clip[2] - 0.004), (0.452, clip[1], clip[2]), (clip[0] + 0.0128, clip[1], clip[2]),
+    ], 0.0023, "cable_black", steps=2)
+    for x in (0.40, 0.16):
+        loom.box((0.005, 0.0185, 0.0098), (x, under - 0.0245, rail - 0.0053), "steel_black")
+    dressing.finish(loom, "ROOM")
+
+
 # The camera path, a copy of src/scene/cameraKeyframes.ts
 
 
@@ -919,9 +1283,12 @@ def check(dressing, before):
     extra, total = sum(counts.values()), sum(shape[2] for shape in everything.values())
     for name, count in sorted(counts.items(), key=lambda item: -item[1]):
         print(f"[dressing] {name:<22} {count:>6,}")
-    print(f"[dressing] Added {extra:,} of {TRIANGLES_ADDED:,} triangles, the scene has {total:,} of {TRIANGLES_TOTAL:,}")
-    if extra >= TRIANGLES_ADDED:
-        problems.append(f"The dressing has {extra:,} triangles, the limit is {TRIANGLES_ADDED:,}")
+    for group, (limit, _) in CLUSTERS.items():
+        size = sum(count for name, count in counts.items() if cluster(name) == group)
+        print(f"[dressing] The {group}: {size:,} of {limit:,} triangles")
+        if size >= limit:
+            problems.append(f"The {group} has {size:,} triangles, the limit is {limit:,}")
+    print(f"[dressing] Added {extra:,}, the scene has {total:,} of {TRIANGLES_TOTAL:,}")
     if total >= TRIANGLES_TOTAL:
         problems.append(f"The scene has {total:,} triangles, the limit is {TRIANGLES_TOTAL:,}")
     return problems
@@ -930,6 +1297,9 @@ def check(dressing, before):
 SHOTS = {
     **base.SHOTS,
     "left_door_rack_view": ((0.95, -0.35, 1.45), (-1.9, 0.62, 1.12), 58),
+    "under_desk_pc": ((-0.15, 0.05, 0.62), (0.52, 1.35, 0.38), 50),
+    # From above the bench, because the close-up only sees the shelf.
+    "bench_tools": ((0.86, -0.72, 1.36), (1.34, -0.47, 0.98), 44),
     "wide_room_overview": ((1.8, -1.5, 2.3), (-0.75, 0.7, 0.85), 76),
 }
 
@@ -938,6 +1308,11 @@ def clear_old():
     for group in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.images):
         for item in [item for item in group if TAG in item]:
             group.remove(item)
+    # Kept by name otherwise, so a colour changed above would never reach the file.
+    for name in (*OWN_SURFACES, "power_led"):
+        material = bpy.data.materials.get(name)
+        if material and material.users == 0:
+            bpy.data.materials.remove(material)
 
 
 def main():
@@ -967,6 +1342,12 @@ def main():
     build_usb_cable(dressing)
     build_rack_cables(dressing)
     build_power_strip(dressing)
+    mat = build_work_mat(dressing)
+    build_soldering(dressing, mat)
+    build_cutter(dressing)
+    build_hand_tools(dressing, mat)
+    build_logic_analyzer(dressing)
+    build_computer(dressing)
 
     problems = check(dressing, before)
     if problems:

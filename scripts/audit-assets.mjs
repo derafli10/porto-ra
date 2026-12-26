@@ -11,7 +11,7 @@ const MAX_LIGHTMAP = 2048
 /** Which names each file is expected to bring. The app checks sizes and positions. */
 const EXPECTED = {
   'desk-scene.glb': ['MONITOR_SCREEN'],
-  'room-dressing.glb': ['ROOM_DRESSING'],
+  'room-dressing.glb': ['ROOM_DRESSING', 'BENCH_TOOLS', 'COMPUTER_SET'],
   'server-rack.glb': ['SERVER_RACK', 'SERVER_LED_*'],
   'stm32-monitor.glb': ['STM32_MONITOR', 'HEALTH_OLED_SCREEN'],
 }
