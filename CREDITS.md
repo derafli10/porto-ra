@@ -5,6 +5,17 @@
 The models in `public/models` are original work, built by the scripts in `scripts/blender`.
 They use no third-party models or textures.
 
+### Workspace scene in progress
+
+`scripts/blender_assemble_scene.py` builds `blender/workspace_wip.blend`, which is not on the
+site yet. It uses the models below, changed as noted. The CC BY ones also need a visible
+credit on the site once they are published there.
+
+- **Ultrawide Monitor** by [dylanheyes](https://sketchfab.com/dylanheyes), [source](https://sketchfab.com/3d-models/ultrawide-monitor-f84d24b6df3648d884fd9be9c8007dd4), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Reshaped to 16:9, screen picture and rear parts removed, recoloured, simplified.
+- **Computer mouse A4Tech bloody V7** by [Prokyovec](https://sketchfab.com/fipro333), [source](https://sketchfab.com/3d-models/computer-mouse-a4tech-bloody-v7-69e3f3ec5cc44b14afaa85c53db09c1f), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Logo removed, recoloured, simplified.
+- **Server V2 +console** by [FlevasGR](https://sketchfab.com/FlevasGR), [source](https://sketchfab.com/3d-models/server-v2-console-f24594ece9634cec9c1210c041838371), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Console and brand names removed, darkened, status lights added.
+- Lamp, HDRI, wood, plaster and fabric from [Poly Haven](https://polyhaven.com), CC0. Names and authors are in `blender/polyhaven_cache/manifest.json`.
+
 ## Fonts
 
 Latin subsets in `public/fonts/`, taken unmodified from the `@fontsource` 6.0.0

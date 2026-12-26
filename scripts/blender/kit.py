@@ -15,8 +15,10 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-CONFIG = json.loads(sys.argv[sys.argv.index("--") + 1])
-LAYOUT = CONFIG["layout"]
+# blender_assemble_scene.py uses the shapes alone and passes no settings.
+_arguments = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+CONFIG = json.loads(_arguments[0]) if _arguments and _arguments[0].startswith("{") else {}
+LAYOUT = CONFIG.get("layout", {})
 
 AO_IMAGE = "ao"
 AO_SIZE = 1024
@@ -157,9 +159,9 @@ class Part:
         )
         self.add(shape, material, bevel, 1, hide)
 
-    def ring(self, outer, inner, depth, center, material, axis="z", sides=20, bevel=0.0):
+    def ring(self, outer, inner, depth, center, material, axis="z", sides=20, bevel=0.0, rotate=None):
         """A round tube with walls, such as a mug or a bushing. Open at both ends."""
-        matrix = move(*center) @ AXIS_TURN[axis]
+        matrix = move(*center) @ (rotate or Matrix.Identity(4)) @ AXIS_TURN[axis]
         angles = [2 * math.pi * i / sides for i in range(sides)]
         loops = [
             [matrix @ Vector((radius * math.cos(a), radius * math.sin(a), z)) for a in angles]
@@ -179,6 +181,11 @@ class Part:
         loops = [corners(*size, 0, 0, back), corners(*size, 0, 0, front),
                  corners(*hole, *hole_center, front), corners(*hole, *hole_center, back)]
         self.add(skin(loops + loops[:1]), material, bevel, segments, hide)
+
+    def prism(self, outline, width, material, x=0.0, bevel=0.0, segments=1, hide=()):
+        """A side view, as (z, y) points in order, given a width along X."""
+        loops = [[Vector((x + side * width / 2, y, z)) for z, y in outline] for side in (-1, 1)]
+        self.add(skin(loops, capped=True), material, bevel, segments, hide)
 
     def tube(self, points, radius, material, sides=8, steps=6):
         """A cable through `points`, smoothed."""

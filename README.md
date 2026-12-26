@@ -36,6 +36,22 @@ Set `BLENDER` to the program's full path if it is not found. Colours are at the 
 `kit.py`. Desk and screen heights come from `src/scene/layout.ts`. The command overwrites
 `public/models`, so once you edit a model by hand, leave it out of the build.
 
+### Workspace scene in progress
+
+A more detailed room, put together from `blender/raw_assets` and Poly Haven. Nothing on the
+site uses it yet.
+
+```sh
+python scripts/fetch_polyhaven_assets.py
+blender --background --factory-startup --python scripts/blender_assemble_scene.py -- --previews
+blender --background blender/workspace_wip.blend --python scripts/blender_audit_prep.py
+```
+
+The build starts from nothing and overwrites `blender/workspace_wip.blend`, so save hand
+edits under another name.
+
+### By hand
+
 To model or export by hand:
 
 1. Work in metres, at the real position in the room. Apply scale before exporting. In
