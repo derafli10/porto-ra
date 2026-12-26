@@ -5,6 +5,8 @@ import './styles/hud.css'
 import './styles/evil.css'
 import './styles/elegant.css'
 import './styles/overlay.css'
+import './styles/nav.css'
+import './styles/hero.css'
 import './styles/catalog.css'
 import './styles/case-study.css'
 import { AppStateMachine, isProfileState } from './core/AppStateMachine'
@@ -35,7 +37,6 @@ function bootstrap(): () => void {
   const stopWatchingMotion = watchMotionPreference(bus)
   const cleanups: Array<() => void> = [
     () => bus.dispose(),
-    () => machine.dispose(),
     () => handoff.dispose(),
     () => skip.dispose(),
     () => overlay.dispose(),

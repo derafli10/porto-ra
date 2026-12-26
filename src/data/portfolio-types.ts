@@ -1,3 +1,4 @@
+import type { Theme } from '../core/theme'
 import type { LocalizedText } from './localized'
 
 /** PRD 04's categories. Labels are in CATEGORY_LABELS. */
@@ -80,4 +81,36 @@ export interface Education {
   degree: LocalizedText
   years?: string
   notes: readonly LocalizedText[]
+}
+
+/** PRD 05, section 4: the same person in two tones. */
+export interface HeroCopy {
+  intro: LocalizedText
+  /** Name and value pairs, set like a boot log. */
+  log?: readonly (readonly [name: string, value: string])[]
+  explore: LocalizedText
+  status: LocalizedText
+}
+
+export interface Hero {
+  brand: LocalizedText
+  name: string
+  role: LocalizedText
+  study: LocalizedText
+  portrait: { src: string; width: number; height: number; alt: LocalizedText }
+  /** Path of the PDF. Its buttons stay hidden without it. */
+  cvUrl?: string
+  copy: Readonly<Record<Theme, HeroCopy>>
+}
+
+export interface SkillGroup {
+  title: LocalizedText
+  items: readonly string[]
+}
+
+export interface ContactLink {
+  label: string
+  text: string
+  /** `mailto:` or `https:`. */
+  href: string
 }

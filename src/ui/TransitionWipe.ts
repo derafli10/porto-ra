@@ -1,6 +1,12 @@
+import type { Theme } from '../core/theme'
 import { element } from './dom'
 
-export type WipeKind = 'scan' | 'fade'
+interface ScanOptions {
+  duration?: number
+  /** Colours of the bar: the theme being revealed. */
+  theme?: Theme
+  reducedMotion?: boolean
+}
 
 const SCAN_MS = 180
 const FADE_MS = 180
@@ -18,21 +24,34 @@ export class TransitionWipe {
 
   constructor(container: HTMLElement) {
     this.panel.hidden = true
-    this.panel.dataset.theme = 'evil'
     this.panel.setAttribute('aria-hidden', 'true')
     container.append(this.panel)
   }
 
-  /** A solid bar sweeps down over the page, `swap` runs behind it, and it moves on. */
-  scan(swap: () => void, done: () => void): void {
+  /**
+   * A solid bar sweeps down over the page, `swap` runs behind it, and it moves on. With
+   * reduced motion the bar fades instead of moving.
+   */
+  scan(
+    swap: () => void,
+    done: () => void,
+    { duration = SCAN_MS, theme = 'evil', reducedMotion = false }: ScanOptions = {},
+  ): void {
     const run = this.begin(() => {
       swap()
       done()
     })
-    const half: KeyframeAnimationOptions = { duration: SCAN_MS / 2, easing: 'linear', fill: 'both' }
+    const half: KeyframeAnimationOptions = {
+      duration: (reducedMotion ? REDUCED_FADE_MS : duration) / 2,
+      easing: 'linear',
+      fill: 'both',
+    }
+    this.panel.dataset.theme = theme
     this.panel.hidden = false
     const cover = this.panel.animate(
-      { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'] },
+      reducedMotion
+        ? { opacity: [0, 1] }
+        : { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'] },
       half,
     )
     this.animations = [cover]
@@ -41,12 +60,19 @@ export class TransitionWipe {
       swap()
       this.settle = done
       const reveal = this.panel.animate(
-        { clipPath: ['inset(0 0 0 0)', 'inset(100% 0 0 0)'] },
+        reducedMotion
+          ? { opacity: [1, 0] }
+          : { clipPath: ['inset(0 0 0 0)', 'inset(100% 0 0 0)'] },
         half,
       )
       this.animations.push(reveal)
       reveal.onfinish = () => this.finish(run)
     }
+  }
+
+  /** Jumps to the end of whatever is running. */
+  settleNow(): void {
+    this.finish(this.run)
   }
 
   fade(target: HTMLElement, from: 0 | 1, reducedMotion: boolean, done: () => void): void {

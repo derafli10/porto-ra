@@ -12,8 +12,23 @@
   --font-body: var(--font-mono);
   --display-weight: 600;
   --radius: 0;
+  --switch-radius: 0;
 
   --accent-text: var(--accent-primary);
+  /* Amber is kept for live readings. */
+  --signal: #d6973a;
+  --button-bg: var(--accent-strong);
+  --button-text: #ffffff;
+  --button-bg-hover: #8f0016;
+
+  /* The shader reads these, so they must be plain #rrggbb. */
+  --portrait-dark: #0a0a0a;
+  --portrait-signal: #ff1e2d;
+  --portrait-light: #f2e9e9;
+  --portrait-border: 1px solid var(--border-color);
+  --portrait-padding: 12px;
+  --name-size: clamp(2.5rem, 1.2rem + 5.2vw, 5.25rem);
+  --name-leading: 1.05;
   --focus-ring: var(--text-primary);
   --control-border: var(--text-secondary);
   --rule-strong: rgb(255 30 45 / 70%);

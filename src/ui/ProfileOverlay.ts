@@ -1,13 +1,19 @@
 import { isProfileState } from '../core/AppStateMachine'
 import type { AppState } from '../core/AppStateMachine'
 import type { EventBus } from '../core/EventBus'
+import type { Theme } from '../core/theme'
 import type { FeaturedId } from '../data/portfolio-types'
-import { PROFILE } from '../data/profile'
+import { RESTING_INTENSITY } from '../fx/CorruptPhotoCanvas'
 import { createAchievements } from './AchievementsCatalog'
 import { CaseStudyModal } from './CaseStudyModal'
 import { element } from './dom'
 import { createFeaturedProjects } from './FeaturedProjects'
+import { ProfileHero } from './ProfileHero'
+import { createProfileNav, goTo } from './ProfileNav'
+import type { NavTarget } from './ProfileNav'
+import { createContact, createSkills } from './profileSections'
 import { createProjectCatalog } from './ProjectCatalog'
+import { ThemeSwitcher } from './ThemeSwitcher'
 import { TransitionWipe } from './TransitionWipe'
 
 /** Pause between wheel events that marks a new gesture rather than leftover momentum. */
@@ -18,9 +24,15 @@ const LINE_HEIGHT = 16
 /** Longest that momentum from the 3D scroll is kept from moving the profile. */
 const SETTLE_MS = 600
 
-type Theme = 'evil' | 'elegant'
+/** To elegant: interference builds, the bar sweeps, the portrait clears. About 1.1 s. */
+const BUILD_MS = 300
+const SWEEP_MS = 400
+const CLEAR_MS = 450
+/** Back to evil: about 0.7 s. */
+const SWEEP_BACK_MS = 300
+const RELAPSE_MS = 400
 
-/** The 2D profile page. Skills and Contact are empty shells until Step 5A. */
+/** The 2D profile page. */
 export class ProfileOverlay {
   private readonly bus: EventBus
   private readonly background: readonly HTMLElement[]
@@ -29,12 +41,15 @@ export class ProfileOverlay {
   private readonly unsubscribers: ReadonlyArray<() => void>
 
   private readonly root = element('div', 'profile')
-  private readonly heading = element('h1', 'profile__name', PROFILE.name)
+  private readonly hero: ProfileHero
+  private readonly themeSwitcher: ThemeSwitcher
   private readonly back = element('button', 'profile__back', '3D workspace')
 
   private readonly caseStudy: CaseStudyModal
 
   private open = false
+  private switchTimer = 0
+  private finishTheme: (() => void) | null = null
   private pendingCase: FeaturedId | null = null
   private canLeave = true
   private reducedMotion = false
@@ -54,6 +69,14 @@ export class ProfileOverlay {
     this.bus = bus
     this.background = background
     this.focusOnClose = focusOnClose
+    this.themeSwitcher = new ThemeSwitcher(bus)
+    this.hero = new ProfileHero({
+      explore: () => {
+        const target = this.root.querySelector<HTMLElement>('#case-studies, #projects')
+        if (target) goTo(target)
+      },
+      restore: () => bus.emit('theme:set', { theme: 'elegant' }),
+    })
     this.build()
     this.caseStudy = new CaseStudyModal(this.root)
     container.append(this.root)
@@ -68,6 +91,7 @@ export class ProfileOverlay {
       bus.on('portfolio:open-case-study', ({ id }) => this.openCaseStudy(id)),
       bus.on('motion:change', ({ reduced }) => {
         this.reducedMotion = reduced
+        this.hero.portrait.setReducedMotion(reduced)
       }),
       bus.on('scene:unavailable', () => {
         this.canLeave = false
@@ -78,8 +102,10 @@ export class ProfileOverlay {
 
   dispose(): void {
     for (const unsubscribe of this.unsubscribers) unsubscribe()
+    window.clearTimeout(this.switchTimer)
     this.wipe.dispose()
     this.caseStudy.dispose()
+    this.hero.dispose()
     this.setBackground(true)
     this.root.remove()
   }
@@ -90,40 +116,24 @@ export class ProfileOverlay {
     // Lenis blocks wheel and touch while stopped; this part scrolls natively.
     root.setAttribute('data-lenis-prevent', '')
     this.back.type = 'button'
-    this.heading.tabIndex = -1
 
-    const header = element('header', 'profile__header')
-    header.append(element('p', 'profile__brand', PROFILE.brand), this.back)
-
+    // PRD 04's order. A section with nothing published yet is left out.
+    const parts: readonly [label: string, section: HTMLElement | null][] = [
+      ['Skills', createSkills()],
+      ['Case studies', createFeaturedProjects((id) => this.caseStudy.open(id))],
+      ['Projects', createProjectCatalog()],
+      ['Education', createAchievements()],
+      ['Contact', createContact()],
+    ]
+    const targets: NavTarget[] = []
     const main = element('main', 'profile__main')
-    const hero = element('div', 'profile__hero')
-    hero.append(
-      this.heading,
-      element('p', 'profile__role', PROFILE.role),
-      element('p', 'profile__study', PROFILE.study),
-    )
-    // PRD 04's order. A catalog with nothing published yet is left out.
-    for (const part of [
-      hero,
-      this.emptySection(PROFILE.skills),
-      createFeaturedProjects((id) => this.caseStudy.open(id)),
-      createProjectCatalog(),
-      createAchievements(),
-      this.emptySection(PROFILE.contact),
-    ]) {
-      if (part) main.append(part)
+    main.append(this.hero.root)
+    for (const [label, section] of parts) {
+      if (!section) continue
+      main.append(section)
+      targets.push({ section, label })
     }
-    root.append(header, main)
-  }
-
-  private emptySection({ id, title }: { id: string; title: string }): HTMLElement {
-    const section = element('section', 'profile__section')
-    section.id = id
-    const heading = element('h2', 'profile__section-title', title)
-    heading.id = `${id}-title`
-    section.setAttribute('aria-labelledby', heading.id)
-    section.append(heading)
-    return section
+    root.append(createProfileNav(targets, this.themeSwitcher.button, this.back), main)
   }
 
   private openCaseStudy(id: FeaturedId): void {
@@ -137,13 +147,22 @@ export class ProfileOverlay {
 
   private handleState(from: AppState, to: AppState): void {
     const opening = isProfileState(to)
-    if (opening) this.setTheme(to === 'PROFILE_EVIL' ? 'evil' : 'elegant')
+    this.settleTheme()
+    const theme: Theme = to === 'PROFILE_EVIL' ? 'evil' : 'elegant'
+    if (opening && isProfileState(from)) {
+      this.switchTheme(theme)
+      return
+    }
     if (opening === isProfileState(from)) return
     this.open = opening
-
-    const fromEvil = this.root.dataset.theme === 'evil'
     if (opening) {
-      if (fromEvil && !this.reducedMotion) this.wipe.scan(this.show, this.afterOpen)
+      this.applyTheme(theme)
+      this.themeSwitcher.show(theme)
+    }
+
+    const isEvil = this.root.dataset.theme === 'evil'
+    if (opening) {
+      if (isEvil && !this.reducedMotion) this.wipe.scan(this.show, this.afterOpen)
       else {
         this.show()
         this.wipe.fade(this.root, 0, this.reducedMotion, this.afterOpen)
@@ -153,12 +172,58 @@ export class ProfileOverlay {
     this.pendingCase = null
     this.caseStudy.close()
     this.setBackground(true)
-    if (fromEvil && !this.reducedMotion) this.wipe.scan(this.hide, () => {})
+    if (isEvil && !this.reducedMotion) this.wipe.scan(this.hide, () => {})
     else this.wipe.fade(this.root, 1, this.reducedMotion, this.hide)
   }
 
-  private setTheme(theme: Theme): void {
+  /** The switch reacts at once; the page follows behind the bar. */
+  private switchTheme(theme: Theme): void {
+    const { portrait } = this.hero
+    const { reducedMotion } = this
+    this.themeSwitcher.show(theme)
+    this.hero.clearRestored()
+
+    const swap = (): void => {
+      this.finishTheme = null
+      this.root.dataset.theme = theme
+      if (!reducedMotion) portrait.setIntensity(1)
+      if (theme === 'evil') portrait.rampTo(RESTING_INTENSITY, RELAPSE_MS)
+      else {
+        portrait.rampTo(0, CLEAR_MS)
+        this.hero.announceRestored(reducedMotion)
+      }
+    }
+    this.finishTheme = swap
+    const sweep = (): void => {
+      this.switchTimer = 0
+      this.wipe.scan(swap, () => {}, {
+        duration: theme === 'evil' ? SWEEP_BACK_MS : SWEEP_MS,
+        theme,
+        reducedMotion,
+      })
+    }
+    if (theme === 'evil' || reducedMotion || !portrait.isShowing) {
+      sweep()
+      return
+    }
+    portrait.rampTo(1, BUILD_MS)
+    this.switchTimer = window.setTimeout(sweep, BUILD_MS)
+  }
+
+  /** Finishes a theme change that is still under way before anything else starts. */
+  private settleTheme(): void {
+    if (this.switchTimer !== 0) {
+      window.clearTimeout(this.switchTimer)
+      this.switchTimer = 0
+      this.finishTheme?.()
+    }
+    this.wipe.settleNow()
+  }
+
+  /** Sets a theme outright, for opening. */
+  private applyTheme(theme: Theme): void {
     this.root.dataset.theme = theme
+    this.hero.portrait.setIntensity(theme === 'evil' ? RESTING_INTENSITY : 0)
   }
 
   private readonly show = (): void => {
@@ -168,12 +233,14 @@ export class ProfileOverlay {
     this.lastWheelAt = this.openedAt
     this.pulled = 0
     this.startedAtTop = false
-    this.heading.focus({ preventScroll: true })
+    this.hero.portrait.setActive(true)
+    this.hero.heading.focus({ preventScroll: true })
   }
 
   private readonly hide = (): void => {
     const hadFocus = this.root.contains(document.activeElement)
     this.root.hidden = true
+    this.hero.portrait.setActive(false)
     if (hadFocus) this.focusOnClose.focus({ preventScroll: true })
   }
 

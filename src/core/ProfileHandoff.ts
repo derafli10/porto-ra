@@ -3,6 +3,8 @@ import type { AppStateMachine } from './AppStateMachine'
 import type { EventBus } from './EventBus'
 import type { ScrollController } from './ScrollController'
 import { syncStateToProgress } from './scrollStates'
+import { readChosenTheme, saveChosenTheme, stateForTheme } from './theme'
+import type { Theme } from './theme'
 
 /** The camera locks onto the monitor at 0.92; the profile takes over a little later. */
 const ENTER_AT = 0.96
@@ -11,7 +13,8 @@ const RETURN_TO = 0.92
 
 /**
  * Decides who owns the page. Scrolling through opens the evil profile, Skip opens the
- * elegant one, and leaving puts visitors back where they were in the 3D scene.
+ * elegant one, unless the visitor picked a theme with the switch this session. Leaving
+ * puts them back where they were in the 3D scene.
  */
 export class ProfileHandoff {
   private readonly bus: EventBus
@@ -29,6 +32,11 @@ export class ProfileHandoff {
       this.bus.on('scroll:progress', ({ progress }) => this.follow(progress)),
       this.bus.on('state:change', ({ from, to }) => {
         if (isProfileState(to) && !isProfileState(from)) this.enter()
+      }),
+      this.bus.on('portfolio:skip-to-elegant', () => this.open('elegant')),
+      this.bus.on('theme:set', ({ theme }) => {
+        saveChosenTheme(theme)
+        if (isProfileState(this.machine.current)) this.machine.transition(stateForTheme(theme))
       }),
       this.bus.on('portfolio:return-to-scene', () => this.leave()),
     ]
@@ -50,9 +58,12 @@ export class ProfileHandoff {
     if (this.returning || isProfileState(this.machine.current)) return
     this.progress = progress
     syncStateToProgress(this.machine, progress)
-    if (progress >= ENTER_AT && this.machine.current === 'HACK') {
-      this.machine.transition('PROFILE_EVIL')
-    }
+    if (progress >= ENTER_AT && this.machine.current === 'HACK') this.open('evil')
+  }
+
+  private open(usual: Theme): void {
+    if (isProfileState(this.machine.current)) return
+    this.machine.transition(stateForTheme(readChosenTheme() ?? usual))
   }
 
   private enter(): void {

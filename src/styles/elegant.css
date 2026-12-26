@@ -11,9 +11,19 @@
   --font-body: var(--font-sans);
   --display-weight: 400;
   --radius: 8px;
+  --switch-radius: 11px;
 
   /* The PRD gold is about 2:1 on ivory, so it draws lines and never sets text. */
   --accent-text: #735311;
+  --signal: var(--accent-text);
+  --button-bg: var(--text-primary);
+  --button-text: var(--bg-primary);
+  --button-bg-hover: #3a3833;
+
+  --portrait-border: 1px solid var(--accent-primary);
+  --portrait-padding: 12px;
+  --name-size: clamp(3rem, 1.4rem + 6.4vw, 6.5rem);
+  --name-leading: 1;
   --focus-ring: var(--text-primary);
   --control-border: #857d6b;
   --rule-strong: var(--text-primary);

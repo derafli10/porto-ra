@@ -8,11 +8,14 @@ export type AppState =
   | 'PROFILE_EVIL'
   | 'PROFILE_ELEGANT'
 
-/** PRD 00, section 3. PROFILE_ELEGANT is reachable from everywhere through Skip. */
+/**
+ * PRD 00, section 3. Skip reaches the profile from everywhere: the elegant one, or the
+ * evil one for a visitor who chose it with the switch.
+ */
 const TRANSITIONS: Readonly<Record<AppState, readonly AppState[]>> = {
-  LOADING: ['INTRO', 'PROFILE_ELEGANT'],
-  INTRO: ['EXPLORE', 'PROFILE_ELEGANT'],
-  EXPLORE: ['INTRO', 'HACK', 'PROFILE_ELEGANT'],
+  LOADING: ['INTRO', 'PROFILE_EVIL', 'PROFILE_ELEGANT'],
+  INTRO: ['EXPLORE', 'PROFILE_EVIL', 'PROFILE_ELEGANT'],
+  EXPLORE: ['INTRO', 'HACK', 'PROFILE_EVIL', 'PROFILE_ELEGANT'],
   HACK: ['EXPLORE', 'PROFILE_EVIL', 'PROFILE_ELEGANT'],
   PROFILE_EVIL: ['PROFILE_ELEGANT', 'HACK'],
   PROFILE_ELEGANT: ['PROFILE_EVIL', 'HACK'],
@@ -25,13 +28,9 @@ export function isProfileState(state: AppState): boolean {
 export class AppStateMachine {
   private state: AppState = 'LOADING'
   private readonly bus: EventBus
-  private readonly unsubscribe: () => void
 
   constructor(bus: EventBus) {
     this.bus = bus
-    this.unsubscribe = bus.on('portfolio:skip-to-elegant', () => {
-      this.transition('PROFILE_ELEGANT')
-    })
   }
 
   get current(): AppState {
@@ -55,9 +54,5 @@ export class AppStateMachine {
     this.state = to
     this.bus.emit('state:change', { from, to })
     return true
-  }
-
-  dispose(): void {
-    this.unsubscribe()
   }
 }

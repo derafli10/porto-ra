@@ -4,17 +4,95 @@ import type {
   AchievementCategory,
   AchievementItem,
   ArchiveProject,
+  ContactLink,
   Education,
   FeaturedId,
   FeaturedProject,
+  Hero,
   ProjectCategory,
+  SkillGroup,
 } from './portfolio-types'
 
 /**
- * The single source for projects, education and achievements. Everything in this file is
+ * The single source for the profile: hero, skills, projects and achievements. Everything in this file is
  * published. Unfinished entries live in portfolio-drafts.ts, which only development
  * builds include; move an entry here once every field is true.
  */
+
+export const HERO: Hero = {
+  brand: { en: 'RAFLIZA.DEV' },
+  name: 'Rafliza Ardiansa',
+  role: {
+    en: 'Software & Hardware Engineer',
+    id: 'Software & Hardware Engineer',
+    zh: '软件与硬件工程师',
+  },
+  study: {
+    en: 'Applied Computer Engineering, IPB University',
+    id: 'Applied Computer Engineering, IPB University',
+    zh: '茂物农业大学 应用计算机工程',
+  },
+  portrait: {
+    src: '/images/potrait-hero.webp',
+    width: 864,
+    height: 1152,
+    alt: {
+      en: 'Rafliza Ardiansa in a dark suit and tie, beside a window',
+      id: 'Rafliza Ardiansa mengenakan jas gelap dan dasi, di samping jendela',
+      zh: 'Rafliza Ardiansa 身穿深色西装、系领带，站在窗边',
+    },
+  },
+  // Add cvUrl: '/cv/Rafliza_Ardiansa_CV.pdf' once that file exists.
+  copy: {
+    evil: {
+      intro: {
+        en: 'Writes the firmware, lays out the board, and builds the software that listens to it.',
+        id: 'Menulis firmware, merancang papan sirkuit, dan membangun perangkat lunak yang membacanya.',
+        zh: '编写固件，设计电路板，并构建与之通信的软件。',
+      },
+      log: [
+        ['mcu', 'STM32, ESP32, FreeRTOS'],
+        ['board', 'KiCad schematic and PCB'],
+        ['bus', 'I2C, SPI, UART, CAN'],
+        ['host', 'TypeScript, Python, Docker'],
+      ],
+      explore: { en: 'DUMP_PROJECTS.SH' },
+      status: { en: 'ROOT_OVERRIDE // HARDWARE_DEBUG_ACTIVE' },
+    },
+    elegant: {
+      intro: {
+        en: 'Applied Computer Engineering student at IPB University building end-to-end embedded systems and web software.',
+        id: 'Mahasiswa Applied Computer Engineering di IPB University yang membangun sistem embedded dan perangkat lunak web secara menyeluruh.',
+        zh: '茂物农业大学应用计算机工程专业学生，构建端到端的嵌入式系统与 Web 软件。',
+      },
+      explore: { en: 'Explore projects', id: 'Lihat proyek', zh: '查看项目' },
+      status: {
+        en: 'Available for R&D and engineering roles',
+        id: 'Terbuka untuk posisi R&D dan engineering',
+        zh: '可应聘研发与工程岗位',
+      },
+    },
+  },
+}
+
+/** PRD 03, section 1. */
+export const SKILL_GROUPS: readonly SkillGroup[] = [
+  {
+    title: { en: 'Embedded & Hardware', id: 'Embedded & Hardware', zh: '嵌入式与硬件' },
+    items: ['STM32', 'ESP32', 'KiCad schematic and PCB', 'FreeRTOS', 'I2C, SPI, UART', 'CAN bus'],
+  },
+  {
+    title: { en: 'Software & Systems', id: 'Software & Sistem', zh: '软件与系统' },
+    items: ['TypeScript', 'C and C++', 'Python', 'Embedded Linux', 'Docker', 'REST and MQTT', 'Three.js'],
+  },
+  {
+    title: { en: 'Lab & Instrumentation', id: 'Lab & Instrumentasi', zh: '实验室与仪器' },
+    items: ['Oscilloscope', 'Logic analyzer', 'Digital multimeter', 'SMD rework'],
+  },
+]
+
+/** The Contact section appears with the first entry here. */
+export const CONTACT_LINKS: readonly ContactLink[] = []
 
 export const CATEGORY_LABELS: Readonly<Record<ProjectCategory, LocalizedText>> = {
   'software-fullstack': { en: 'Software' },
