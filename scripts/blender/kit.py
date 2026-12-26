@@ -1,6 +1,6 @@
-"""Shared shapes, materials, shadow baking, checks and export for the room models.
+"""Shapes, materials and export for the scripts that build and export the room.
 
-Blender 5.3. Run through `npm run models`, which passes the settings as JSON.
+Blender 5.3. Used by blender_assemble_scene.py and blender_export_site.py.
 
 Shapes take the site's axes, the ones in src/scene/greybox: X right, Y up, Z towards the
 viewer, in metres. `to_blender` is the only place that knows Blender puts Z up.
@@ -12,17 +12,11 @@ import sys
 
 import bmesh
 import bpy
-import numpy as np
 from mathutils import Matrix, Vector
 
-# blender_assemble_scene.py uses the shapes alone and passes no settings.
+# Only `npm run models` passes settings, as JSON.
 _arguments = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 CONFIG = json.loads(_arguments[0]) if _arguments and _arguments[0].startswith("{") else {}
-LAYOUT = CONFIG.get("layout", {})
-
-AO_IMAGE = "ao"
-AO_SIZE = 1024
-AO_SAMPLES = 8 if CONFIG.get("draft") else 128
 
 TO_BLENDER = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 AXIS_TURN = {
@@ -36,8 +30,8 @@ SIDES = {
     "+z": (0, 0, 1), "-z": (0, 0, -1),
 }
 
-# name: (colour, roughness, metalness). The room has no reflections, so real metal would
-# turn black; a low metalness keeps its colour.
+# name: (colour, roughness, metalness). Painted metal stays low, so it keeps its colour under
+# the site's faint reflections.
 SURFACES = {
     "wood": (0x8C7A66, 0.75, 0.0),
     "shell": (0xB9B5AC, 0.75, 0.0),
@@ -187,6 +181,13 @@ class Part:
         loops = [[Vector((x + side * width / 2, y, z)) for z, y in outline] for side in (-1, 1)]
         self.add(skin(loops, capped=True), material, bevel, segments, hide)
 
+    def lathe(self, profile, center, material, sides=24):
+        """A turned shape from (radius, height) points, bottom to top."""
+        center = Vector(center)
+        angles = [2 * math.pi * i / sides for i in range(sides)]
+        loops = [[center + Vector((r * math.cos(a), y, r * math.sin(a))) for a in angles] for r, y in profile]
+        self.add(skin(loops, capped=True), material)
+
     def tube(self, points, radius, material, sides=8, steps=6):
         """A cable through `points`, smoothed."""
         path = smooth([Vector(p) for p in points], steps)
@@ -263,157 +264,14 @@ def smooth(points, steps):
     return path
 
 
-class Model:
-    def __init__(self):
-        for data in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras):
-            for item in list(data):
-                data.remove(item)
-        self.parts = []
-        self.occluders = []
-
-    def part(self, name, place=None, parent=None):
-        part = Part(name, place, parent)
-        self.parts.append(part)
-        return part
-
-    def occluder(self, size, center):
-        """Something in the room that shades this model but is not part of it."""
-        part = Part(f"occluder_{len(self.occluders)}")
-        part.box(size, center, "black")
-        self.occluders.append(part)
-
-    def save(self, contract, ao_distance, ao_floor=0.35):
-        for part in (*self.parts, *self.occluders):
-            part.build()
-        bpy.context.view_layer.update()
-        check(self.parts, contract)
-        shaded = [p.object for p in self.parts if not all(name in GLOWS for name in p.materials)]
-        bake_shadows(shaded, ao_distance, ao_floor)
-        for part in self.occluders:
-            bpy.data.objects.remove(part.object)
-        if CONFIG.get("blend"):
-            bpy.ops.wm.save_as_mainfile(filepath=CONFIG["blend"], compress=True)
-        export(CONFIG["out"])
-
-
-def check(parts, contract):
-    """`contract` maps a name to its (centre, size, tolerance) in the room, from the greybox."""
-    objects = {part.name: part.object for part in parts}
-    problems = []
-    for name, (center, size, tolerance) in contract.items():
-        if name not in objects:
-            problems.append(f"{name} is missing")
-            continue
-        top = objects[name]
-        corners = [
-            TO_BLENDER.inverted() @ obj.matrix_world @ Vector(corner)
-            for obj in (top, *top.children_recursive) for corner in obj.bound_box
-        ]
-        low = Vector([min(c[i] for c in corners) for i in range(3)])
-        high = Vector([max(c[i] for c in corners) for i in range(3)])
-        offset = ((low + high) / 2 - Vector(center)).length
-        if offset > tolerance:
-            problems.append(f"{name} is {offset * 100:.1f} cm out of place")
-        for axis, wanted, found in zip("XYZ", size or (), high - low):
-            if abs(found - wanted) > tolerance:
-                problems.append(f"{name} is {found * 100:.1f} cm along {axis}, expected {wanted * 100:.1f}")
-    if problems:
-        raise SystemExit("Model rules broken: " + "; ".join(problems))
-
-
 def select(objects):
     for obj in bpy.context.view_layer.objects:
         obj.select_set(obj in objects)
     bpy.context.view_layer.objects.active = objects[0]
 
 
-def bake_shadows(objects, distance, floor):
-    """Contact shadows into one image, which every surface then multiplies its colour by."""
-    select(objects)
-    override = {
-        "object": objects[0], "active_object": objects[0],
-        "selected_objects": objects, "selected_editable_objects": objects,
-    }
-    with bpy.context.temp_override(**override):
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, scale_to_bounds=False)
-        bpy.ops.uv.select_all(action="SELECT")
-        bpy.ops.uv.average_islands_scale()
-        # Boxes, not outlines: packing thousands of islands by outline takes half a minute.
-        bpy.ops.uv.pack_islands(rotate=True, shape_method="AABB", margin_method="FRACTION", margin=3 / AO_SIZE)
-        bpy.ops.object.mode_set(mode="OBJECT")
-
-    image = bpy.data.images.new(AO_IMAGE, AO_SIZE, AO_SIZE)
-    image.pixels.foreach_set(np.ones(AO_SIZE * AO_SIZE * 4, dtype=np.float32))
-    materials = {slot.material for obj in objects for slot in obj.material_slots}
-    for material in materials:
-        nodes = material.node_tree.nodes
-        texture = nodes.new("ShaderNodeTexImage")
-        texture.image = image
-        nodes.active = texture
-
-    # One joined copy, so islands from different objects cannot bleed into each other.
-    copies = []
-    for obj in objects:
-        copy = obj.copy()
-        copy.data = obj.data.copy()
-        copy.parent = None
-        copy.matrix_world = obj.matrix_world.copy()
-        bpy.context.scene.collection.objects.link(copy)
-        copies.append(copy)
-        obj.hide_render = True
-    select(copies)
-    with bpy.context.temp_override(object=copies[0], active_object=copies[0], selected_objects=copies,
-                                   selected_editable_objects=copies):
-        bpy.ops.object.join()
-    target = copies[0]
-    select([target])
-
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = AO_SAMPLES
-    if scene.world is None:
-        scene.world = bpy.data.worlds.new("World")
-    scene.world.light_settings.distance = distance
-    with bpy.context.temp_override(object=target, active_object=target, selected_objects=[target],
-                                   selected_editable_objects=[target]):
-        bpy.ops.object.bake(type="AO", margin=2, margin_type="EXTEND", use_clear=False)
-    bpy.data.meshes.remove(target.data)
-
-    pixels = np.empty(AO_SIZE * AO_SIZE * 4, dtype=np.float32)
-    image.pixels.foreach_get(pixels)
-    pixels = pixels.reshape(-1, 4)
-    pixels[:, :3] = floor + (1 - floor) * pixels[:, :1]
-    pixels[:, 3] = 1
-    image.pixels.foreach_set(pixels.ravel())
-    image.pack()
-
-    for obj in objects:
-        obj.hide_render = False
-    for material in materials:
-        if material.name not in GLOWS:
-            multiply_colour(material)
-
-
-def multiply_colour(material):
-    """Image times colour, wired the way the glTF exporter recognises."""
-    tree = material.node_tree
-    shader = principled(material)
-    texture = next(node for node in tree.nodes if node.type == "TEX_IMAGE")
-    mix = tree.nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.blend_type = "MULTIPLY"
-    inputs = {socket.identifier: socket for socket in mix.inputs}
-    inputs["Factor_Float"].default_value = 1
-    inputs["B_Color"].default_value = shader.inputs["Base Color"].default_value
-    tree.links.new(texture.outputs["Color"], inputs["A_Color"])
-    result = next(socket for socket in mix.outputs if socket.identifier == "Result_Color")
-    tree.links.new(result, shader.inputs["Base Color"])
-
-
-def export(path):
+def export(path, quality=65):
+    """Everything in the scene, as compressed glTF Binary."""
     options = {
         "filepath": path,
         "export_format": "GLB",
@@ -427,7 +285,7 @@ def export(path):
         "export_tangents": False,
         "export_vertex_color": "NONE",
         "export_image_format": "WEBP",
-        "export_image_quality": 65,
+        "export_image_quality": quality,
         "export_meshopt_compression_enable": True,
         "export_meshopt_extension": "EXT_meshopt_compression",
     }

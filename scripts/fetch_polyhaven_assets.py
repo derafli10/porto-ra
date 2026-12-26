@@ -2,14 +2,13 @@
 
     python scripts/fetch_polyhaven_assets.py
 
-Everything on Poly Haven is CC0. Files land in blender/polyhaven_cache with a manifest,
-and the HDRI is also copied to public/env. A file already there with the right checksum is
-not downloaded again.
+Everything on Poly Haven is CC0. Files land in blender/polyhaven_cache with a manifest. A
+file already there with the right checksum is not downloaded again.
+blender_assemble_scene.py makes the site's small copy of the HDRI from here.
 """
 
 import hashlib
 import json
-import shutil
 import sys
 import urllib.error
 import urllib.parse
@@ -20,8 +19,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "blender" / "polyhaven_cache"
 MANIFEST = CACHE / "manifest.json"
-# The site does not load an HDRI yet, so no name is expected. This one is ours.
-HDRI_COPY = ROOT / "public" / "env" / "workspace.hdr"
 
 API = "https://api.polyhaven.com"
 HOSTS = {"api.polyhaven.com", "dl.polyhaven.org"}
@@ -147,12 +144,6 @@ def main():
     text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
     if not MANIFEST.exists() or MANIFEST.read_text(encoding="utf-8") != text:
         MANIFEST.write_text(text, encoding="utf-8", newline="\n")
-
-    hdri = CACHE / next(iter(manifest["assets"]["hdri"]["files"]))
-    if not HDRI_COPY.exists() or checksum(HDRI_COPY) != checksum(hdri):
-        HDRI_COPY.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(hdri, HDRI_COPY)
-        print(f"Copied the HDRI to {HDRI_COPY.relative_to(ROOT).as_posix()}")
 
 
 if __name__ == "__main__":

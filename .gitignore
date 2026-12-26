@@ -33,7 +33,8 @@ Desktop.ini
 *~
 *.tmp
 
-# Built by npm run models -- --blend
+# Built by scripts/blender_assemble_scene.py
 *.blend
 *.blend1
 __pycache__
+.playwright-mcp

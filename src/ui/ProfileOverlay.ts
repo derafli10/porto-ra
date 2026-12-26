@@ -11,6 +11,7 @@ import { CaseStudyModal } from './CaseStudyModal'
 import { element } from './dom'
 import { createFeaturedProjects } from './FeaturedProjects'
 import { ProfileHero } from './ProfileHero'
+import { createProfileFooter } from './ProfileFooter'
 import { createProfileNav, goTo } from './ProfileNav'
 import type { NavTarget } from './ProfileNav'
 import { createContact, createSkills } from './profileSections'
@@ -136,9 +137,7 @@ export class ProfileOverlay {
       main.append(section)
       targets.push({ section, label: name })
     }
-    const footer = element('footer', 'profile__footer')
-    footer.append(label('p', '', 'footer.fonts'))
-    root.append(createProfileNav(targets, this.themeSwitcher.button, this.back), main, footer)
+    root.append(createProfileNav(targets, this.themeSwitcher.button, this.back), main, createProfileFooter())
   }
 
   private openCaseStudy(id: FeaturedId): void {

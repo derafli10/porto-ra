@@ -26,14 +26,16 @@ from mathutils.bvhtree import BVHTree
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.append(str(ROOT / "scripts" / "blender"))
 import kit  # noqa: E402
+import rack_units  # noqa: E402
 from kit import Part, get_material, linear, move, principled, turn  # noqa: E402
-from props import keyboard, mug  # noqa: E402
+from props import bench, bench_tools, chair, keyboard, mug  # noqa: E402
 
 BLENDER = ROOT / "blender"
 RAW = BLENDER / "raw_assets"
 CACHE = BLENDER / "polyhaven_cache"
 OUTPUT = BLENDER / "workspace_wip.blend"
 PREVIEWS = BLENDER / "previews"
+SITE_ENVIRONMENT = ROOT / "public" / "env" / "workspace.hdr"
 
 REFERENCE, STATIC, DYNAMIC, SCREENS = "REFERENCE", "STATIC_BAKED", "DYNAMIC_PBR", "SCREENS"
 ZONES = ("ROOM", "ZONE_NORTH", "ZONE_WEST", "ZONE_SOUTH", "ZONE_EAST")
@@ -42,30 +44,36 @@ METALS = {"frame", "metal", "gold", "copper", "anodised_trim"}
 HEAVY = 20_000  # triangles, above which an imported prop gets a Decimate modifier
 SLACK = 0.002  # metres a part may float or sink
 MOUSE_LENGTH = 0.1
-# At this scale the lamp's jaw takes the 4 cm desk top and its shade hangs over the site's
-# lamp light. The other two are measured on the pinned model: underside of the clamp's top
-# plate, and the back of its jaw.
-LAMP_SCALE = 0.9
+# The lamp clamps to the back edge of the desk, left of the monitor, so the opening shot
+# shows it. The arm turns towards the desk. src/scene/lighting.ts has the light under its shade.
+LAMP_SCALE = 0.75
+LAMP_X = -0.66
+LAMP_TURN = 22  # degrees
+# Measured on the pinned model: underside of the clamp's top plate, the back and floor of its
+# jaw, and the pin the arm turns on.
 LAMP_PLATE = 0.0005
 LAMP_JAW = -0.0187
+LAMP_JAW_FLOOR = -0.0465
+LAMP_PIN = -0.0315
 
 kit.SURFACES.update({
     # The graphite and frame greys of the live models, a little darker for this scene.
     "bezel": (0x17181A, 0.45, 0.1),
     "stand": (0x2E3135, 0.38, 0.6),
-    "anodised": (0x1D1F22, 0.42, 0.35),
+    "anodised": (0x2A2D32, 0.42, 0.35),
+    "anodised_deck": (0x3E4146, 0.42, 0.35),
     "anodised_trim": (0x8C9096, 0.3, 0.8),
     "pcb_black": (0x15171A, 0.6, 0.0),
     "chip": (0x1A1B1D, 0.5, 0.0),
     "copper": (0xB87A4B, 0.35, 0.8),
     "rubber": (0x0C0D0E, 0.95, 0.0),
+    "void": (0x060708, 0.95, 0.0),
 })
 kit.GLOWS.update({
     # Placeholders: the site draws its own picture on both screens.
     "screen": (0x07090C, 0x1C3040, 0.5),
     "oled": (0x050607, 0x2E6F68, 0.35),
     "bulb": (0x2A2118, 0xFFD9A0, 2.0),
-    "window": (0x0A0E14, 0x1A2634, 0.8),
     "strip": (0x3A2A12, 0xD08A2E, 1.1),
 })
 
@@ -335,6 +343,12 @@ def colour_image(material):
     fail(f"{material.name} has no colour texture")
 
 
+def colour_image_of_mix(material):
+    """The colour texture of a material made by `pbr_material`."""
+    return next(node.image for node in material.node_tree.nodes
+                if node.type == "TEX_IMAGE" and node.image.colorspace_settings.name == "sRGB")
+
+
 def pbr_material(name, role, tint, bump=1.0):
     """A Poly Haven texture set. Its UVs are in tiles, see `box_uv`."""
     manifest = json.loads((CACHE / "manifest.json").read_text(encoding="utf-8"))["assets"][role]
@@ -362,6 +376,29 @@ def pbr_material(name, role, tint, bump=1.0):
     tree.links.new(normal.outputs["Normal"], shader.inputs["Normal"])
     material.use_backface_culling = True
     return material, manifest["dimensions_mm"][0] / 1000
+
+
+def clean_plaster(pixels):
+    """Fills the drill holes and stains, which read as dirt behind the monitor."""
+    grey = pixels[..., :3].mean(axis=2)
+    reach = 61
+
+    def blur(values):
+        for axis in (0, 1):
+            padded = np.concatenate([np.take(values, range(-reach, 0), axis), values, np.take(values, range(reach), axis)], axis)
+            total = np.cumsum(padded, axis=axis, dtype=np.float64)
+            size = values.shape[axis]
+            upper = np.take(total, range(reach + reach // 2, reach + reach // 2 + size), axis)
+            lower = np.take(total, range(reach + reach // 2 - reach, reach + reach // 2 - reach + size), axis)
+            values = ((upper - lower) / reach).astype(np.float32)
+        return values
+
+    smooth = np.stack([blur(pixels[..., i]) for i in range(3)], axis=2)
+    mark = (np.abs(grey - smooth.mean(axis=2)) > 0.035).astype(np.float32)
+    for _ in range(4):
+        mark = np.maximum.reduce([mark, *(np.roll(mark, step, axis) for step in (-1, 1) for axis in (0, 1))])
+    share = np.clip(mark, 0, 1)[..., None]
+    pixels[..., :3] = pixels[..., :3] * (1 - share) + smooth * share
 
 
 def box_uv(obj, tile, along="x"):
@@ -398,35 +435,98 @@ def build_room(scene, plaster):
         box_uv(obj, tile)
         scene.add(obj, STATIC, "ROOM", "centre")
 
+    build_window(scene)
+
+
+def night_view(width=768, height=532):
+    """Low city blocks under a dark sky, drawn here so it needs no licence."""
+    random = np.random.default_rng(7)
+    down = np.linspace(0, 1, height, dtype=np.float32)[:, None, None]
+    glow = np.exp(-((down - 0.66) / 0.2) ** 2)
+    picture = np.array([[[9, 13, 24]]], dtype=np.float32) + down * np.array([12, 14, 18]) + glow * np.array([44, 31, 22])
+    picture = np.repeat(picture, width, axis=1)
+    layers = (  # wall colour, roof height range, block widths, window size, share lit, brightness
+        ((30, 33, 44), (0.47, 0.62), (26, 60), (2, 3), 0.16, 0.45),
+        ((19, 22, 31), (0.56, 0.76), (48, 100), (4, 5), 0.2, 0.75),
+        ((9, 11, 16), (0.74, 0.9), (90, 170), (8, 10), 0.14, 1.0),
+    )
+    for wall, roofs, widths, (w, h), lit, bright in layers:
+        x = -int(random.integers(0, 30))
+        while x < width:
+            block = int(random.integers(*widths))
+            roof = int(random.uniform(*roofs) * height)
+            left, right = max(x, 0), min(x + block, width)
+            picture[roof:, left:right] = wall
+            for top in range(roof + h * 2, height - h, h * 3):
+                for start in range(x + w * 2, x + block - w * 2, w * 3):
+                    if 0 <= start < width - w and random.random() < lit:
+                        warm = (236, 178, 104) if random.random() < 0.8 else (168, 188, 208)
+                        picture[top:top + h, start:start + w] = np.array(warm) * bright * random.uniform(0.35, 0.9)
+            x += block + int(random.integers(0, 8))
+    # Slightly out of focus, like anything behind glass at night.
+    for axis in (0, 1):
+        picture = sum(np.roll(picture, step, axis) * share for step, share in ((-2, 0.12), (-1, 0.23), (0, 0.3), (1, 0.23), (2, 0.12)))
+    image = bpy.data.images.new("night_view", width, height)
+    pixels = np.ones((height, width, 4), dtype=np.float32)
+    pixels[..., :3] = np.clip(picture / 255, 0, 1)
+    image.pixels.foreach_set(pixels[::-1].ravel())
+    image.pack()
+    return image
+
+
+def build_window(scene):
     window = Part("WINDOW_FRAME")
-    for side in ("TOP", "BOTTOM", "LEFT", "RIGHT"):
-        center, size = ref_box(f"WINDOW_FRAME_{side}")
+    boxes = {side: ref_box(f"WINDOW_FRAME_{side}") for side in ("TOP", "BOTTOM", "LEFT", "RIGHT")}
+    for center, size in boxes.values():
         window.box(size, center, "frame", bevel=0.004)
     center, size = ref_box("WINDOW_MULLION")
     window.box(size, center, "frame", bevel=0.003)
+    # The room lies towards -Z here.
+    window.box((0.012, 0.075, 0.012), (center.x + 0.004, center.y - 0.02, center.z - 0.03), "metal", bevel=0.002)
+    window.box((0.018, 0.018, 0.02), (center.x + 0.004, center.y + 0.018, center.z - 0.022), "metal", bevel=0.002)
+    low, wide = boxes["BOTTOM"]
+    window.box((wide.x + 0.1, 0.026, 0.17), (low.x, low.y - wide.y / 2 - 0.013, low.z - 0.015), "shell", bevel=0.005, segments=2)
     scene.build(window, STATIC, "ZONE_SOUTH", "centre")
-    source = ref("BACK_WALL_WINDOW")
-    data = source.data.copy()
-    data.transform(source.matrix_world)
-    glass = bpy.data.objects.new("BACK_WALL_WINDOW", data)
-    data.name = glass.name
-    bpy.context.scene.collection.objects.link(glass)
-    data.materials.clear()
-    data.materials.append(get_material("window"))
+
+    glass = screen_quad("BACK_WALL_WINDOW")
+    material = bpy.data.materials.new("window")
+    shader = principled(material)
+    texture = material.node_tree.nodes.new("ShaderNodeTexImage")
+    texture.image = night_view()
+    material.node_tree.links.new(texture.outputs["Color"], shader.inputs["Emission Color"])
+    shader.inputs["Emission Strength"].default_value = 1
+    shader.inputs["Base Color"].default_value = linear(0x05070A)
+    shader.inputs["Roughness"].default_value = 0.6
+    material.use_backface_culling = True
+    glass.data.materials.clear()
+    glass.data.materials.append(material)
     scene.add(glass, STATIC, "ZONE_SOUTH", "centre")
+
     strip = Part("BACK_WALL_ACCENT")
     center, size = ref_box("BACK_WALL_ACCENT")
     strip.box(size, center, "strip")
     scene.build(strip, STATIC, "ZONE_SOUTH", "centre")
+
     shelf = Part("TROPHY_SHELF")
     center, size = ref_box("TROPHY_SHELF")
     shelf.box(size, center, "graphite", bevel=0.003)
-    for index in (1, 2, 3):
-        center, size = ref_box(f"TROPHY_{index}")
-        if index == 2:
-            shelf.box(size, center, "shell", bevel=0.004, segments=2)
-        else:
-            shelf.cylinder(size.x / 2, size.y, center, "shell", bevel=0.003, sides=24, top=size.x / 2.6)
+    top = center.y + size.y / 2
+    cup, plaque, column = (ref_box(f"TROPHY_{index}")[0] for index in (1, 2, 3))
+    at = (cup.x, top, cup.z)
+    shelf.box((0.062, 0.024, 0.062), (cup.x, top + 0.012, cup.z), "graphite", bevel=0.003)
+    shelf.lathe([(0.022, 0.024), (0.02, 0.03), (0.007, 0.04), (0.006, 0.058), (0.013, 0.066), (0.031, 0.088),
+                 (0.0375, 0.12), (0.0385, 0.152), (0.0355, 0.152), (0.034, 0.12), (0.024, 0.09), (0.004, 0.078)], at, "gold")
+    for side in (-1, 1):
+        shelf.tube([(cup.x + side * 0.036, top + 0.143, cup.z), (cup.x + side * 0.06, top + 0.14, cup.z),
+                    (cup.x + side * 0.057, top + 0.108, cup.z), (cup.x + side * 0.03, top + 0.092, cup.z)], 0.0032, "gold", sides=8)
+    lean = turn("x", -12)
+    shelf.box((0.1, 0.125, 0.012), (plaque.x, top + 0.062, plaque.z), "wood", bevel=0.003, rotate=lean)
+    face = Vector((plaque.x, top + 0.062, plaque.z)) + lean.to_3x3() @ Vector((0, 0.004, -0.0068))
+    shelf.box((0.078, 0.084, 0.002), face, "gold", bevel=0.0006, rotate=lean)
+    shelf.box((0.05, 0.004, 0.05), (plaque.x, top + 0.002, plaque.z + 0.012), "graphite")
+    shelf.box((0.052, 0.018, 0.052), (column.x, top + 0.009, column.z), "graphite", bevel=0.002)
+    shelf.lathe([(0.0215, 0.018), (0.0215, 0.07), (0.0165, 0.1), (0.001, 0.118)], (column.x, top, column.z), "shell", sides=6)
+    shelf.lathe([(0.0232, 0.03), (0.0232, 0.036)], (column.x, top, column.z), "gold", sides=6)
     scene.build(shelf, STATIC, "ZONE_SOUTH")
 
 
@@ -586,34 +686,44 @@ def build_lamp(scene, surface):
         if slot.name.endswith("_light"):
             lamp.data.materials[index] = get_material("bulb")
 
-    # The clamp grips the desk's left edge; the arm swings out and back over the desk.
     desk_low, desk_high = bounds(bpy.data.objects["MAIN_DESK"])
-    guide_low, guide_high = bounds(ref("LAMP_BASE"))
-    thickness = desk_high.z - desk_low.z
+    thickness = (desk_high.z - desk_low.z) / LAMP_SCALE
     bm = bmesh.new()
     bm.from_mesh(lamp.data)
+    parts = list(pieces(bm))
+    clamp = {v for faces, _, high in parts if high.z < 0.014 for face in faces for v in face.verts}
     # The clamp's screw and its handle are separate pieces, so they can be wound to the desk.
-    screw = [(faces, high) for faces, _, high in pieces(bm) if high.z < -0.015]
-    if not screw:
-        fail("The lamp's clamp screw was not found")
-    drop = LAMP_PLATE - thickness / LAMP_SCALE - max(high.z for _, high in screw)
-    for vertex in {v for faces, _ in screw for face in faces for v in face.verts}:
-        vertex.co.z += drop
+    screw = [(faces, high) for faces, _, high in parts if high.z < -0.015]
+    if not screw or len(clamp) == len(bm.verts):
+        fail("The lamp's clamp was not found")
+    turning = {v for faces, _ in screw for face in faces for v in face.verts}
+    # A hair of air on both sides of the desk top, so nothing cuts into it.
+    hair = 0.0003 / LAMP_SCALE
+    drop = LAMP_PLATE - thickness - 2 * hair - max(high.z for _, high in screw)
+    # At this size the jaw is a little too shallow, so its lower half moves down.
+    deeper = min(0.0, LAMP_PLATE - thickness - 0.004 - LAMP_JAW_FLOOR)
+    pin = Vector((0, LAMP_PIN, 0))
+    swing = Matrix.Translation(pin) @ Matrix.Rotation(math.radians(90 - LAMP_TURN), 4, "Z") @ Matrix.Translation(-pin)
+    for vertex in bm.verts:
+        if vertex in turning:
+            vertex.co.z += drop
+        elif vertex not in clamp:
+            vertex.co = swing @ vertex.co
+        elif vertex.co.z < -0.03:
+            vertex.co.z += deeper
     bm.to_mesh(lamp.data)
     bm.free()
-    spot = Vector((
-        desk_low.x - LAMP_JAW * LAMP_SCALE - 0.0005,
-        (guide_low.y + guide_high.y) / 2,
-        surface - LAMP_PLATE * LAMP_SCALE,
-    ))
-    lamp.data.transform(Matrix.Translation(spot) @ Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Scale(LAMP_SCALE, 4))
+    spot = Vector((LAMP_X, desk_high.y + LAMP_JAW * LAMP_SCALE + 0.0005, surface + 0.0003 - LAMP_PLATE * LAMP_SCALE))
+    # The jaw opens along +Y in the model and has to face the desk, which lies towards -Y.
+    lamp.data.transform(Matrix.Translation(spot) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Scale(LAMP_SCALE, 4))
     lamp.name = lamp.data.name = "DESK_LAMP_ARM"
 
     # The shade is matte and baked. Arms, springs and joints stay reflective.
     bm = bmesh.new()
     bm.from_mesh(lamp.data)
-    size = 0.15 * LAMP_SCALE
-    wide = {f.index for faces, low, high in pieces(bm) if high.x - low.x > size and high.y - low.y > size for f in faces}
+    size = 0.13 * LAMP_SCALE
+    wide = {f.index for faces, low, high in pieces(bm)
+            if min(high.x - low.x, high.y - low.y, high.z - low.z) > size and high.z - low.z < 2.2 * size for f in faces}
     bm.free()
     shade = split_off(lamp, "DESK_LAMP", lambda p: p.index in wide) or fail("The lamp shade was not found")
     for obj, target in ((shade, 5_000), (lamp, 9_000)):
@@ -641,19 +751,10 @@ def build_rack(scene):
         grey = pixels[..., :3].mean(axis=2, keepdims=True)
         pixels[..., :3] = (pixels[..., :3] * 0.3 + grey * 0.7) * 0.8
 
-    def cover_brand(pixels):
-        plain = pixels[826:930, 84:140].copy()
-        for left in range(16, 296, 56):
-            width = min(56, 296 - left)
-            pixels[826:930, left:left + width] = plain[:, :width]
-        pixels[972:986, 90:106] = pixels[972:986, 106:122]
-
     edit_pixels(colour_image(cabinet.data.materials[0]), cover_logo)
-    edit_pixels(colour_image(units.data.materials[0]), cover_brand)
-    for obj, roughness, metalness in ((cabinet, 0.5, 0.4), (units, 0.45, 0.3)):
-        shader = principled(obj.data.materials[0])
-        shader.inputs["Roughness"].default_value = roughness
-        shader.inputs["Metallic"].default_value = metalness
+    shader = principled(cabinet.data.materials[0])
+    shader.inputs["Roughness"].default_value = 0.5
+    shader.inputs["Metallic"].default_value = 0.4
 
     low, high = bounds(cabinet)
     guide = [bounds(o) for o in ref("SERVER_RACK").children_recursive if o.type == "MESH"]
@@ -669,54 +770,56 @@ def build_rack(scene):
     for _, unit_low, unit_high in pieces(bm):
         slots.append((fit @ unit_low, fit @ unit_high))
     bm.free()
-    rack = join([cabinet, units], "SERVER_RACK")
-    rack.data.transform(fit)
+    bpy.data.objects.remove(units)
+    cabinet.data.transform(fit)
+
+    # The model's fronts are one small photo, so new ones are built in the same thirteen bays.
+    slots.sort(key=lambda slot: -slot[0].z)
+    bays = [(low.z, high.z) for low, high in slots]
+    front = slots[0][1].x
+    side = (slots[0][0].y + slots[0][1].y) / 2
+    face = move(front, 0, -side) @ turn("y", 90)
+    fronts = Part("SERVER_FRONTS", face)
+    rack_units.vents(fronts, *bays[0])
+    switch = rack_units.network(fronts, *bays[1])
+    for bay in (*bays[2:7], *bays[8:12]):
+        rack_units.server(fronts, *bay)
+    rack_units.storage(fronts, *bays[7])
+    rack_units.power(fronts, *bays[12])
+    built = fronts.build()
+    bpy.context.view_layer.update()
+    built.data.transform(built.matrix_world)
+    built.matrix_world = Matrix.Identity(4)
+    built.modifiers.clear()
+    rack = join([cabinet, built], "SERVER_RACK")
     soften(rack, 30)
     scene.rest(scene.add(rack, DYNAMIC, "ZONE_WEST"), 0, "the floor")
 
-    # The blanked UPS panel carries six lights. The five units below it get two each.
-    slots.sort(key=lambda slot: -slot[0].z)
-    ups, servers = slots[1], slots[2:7]
-    lights = [(ups, 0.94 - i * 0.05, 0.5) for i in range(6)]
-    lights += [(unit, 0.96, at) for unit in servers for at in (0.68, 0.32)]
-    for number, ((slot_low, slot_high), across, up) in enumerate(lights, 1):
-        led = Part(f"SERVER_LED_{number:02}")
-        # The rack faces +X, so the viewer's right is +Y.
-        spot = Vector((
-            slot_high.x + 0.0012,
-            slot_low.y + (slot_high.y - slot_low.y) * across,
-            slot_low.z + (slot_high.z - slot_low.z) * up,
-        ))
-        led.box((0.0025, 0.005, 0.009), site(spot), "led_blue" if number % 3 == 0 else "led_green")
+    # Six lights on the switch, then two on each of the five servers below it.
+    lights = [(0.226 - i * 0.021, switch) for i in range(6)]
+    lights += [(0.24, low + (high - low) * at) for low, high in bays[2:7] for at in (0.66, 0.34)]
+    for number, (x, y) in enumerate(lights, 1):
+        led = Part(f"SERVER_LED_{number:02}", face)
+        led.box((0.009, 0.005, 0.0025), (x, y, 0.0012), "led_blue" if number % 3 == 0 else "led_green")
         scene.build(led, SCREENS, "SERVER_RACK", "centre")
 
 
 def build_bench(scene, wood):
-    """The bench, shelf, instruments and chair of the live desk model, with this scene's wood."""
-    names = {"HARDWARE_BENCH", "INSTRUMENT_SHELF", "BREADBOARD", "DEV_BOARD", "MULTIMETER", "SOLDER_SPOOL", "CHAIR"}
-    known = set(bpy.data.materials)
-    meshes = import_meshes(ROOT / "public" / "models" / "desk-scene.glb")
-    imported = [m for m in bpy.data.materials if m not in known]
-    for material in imported:
-        material.name = f"live_{material.name}"
-    parts = {}
-    for name, obj in meshes.items():
-        base = name.split(".")[0]
-        if base not in names:
-            bpy.data.objects.remove(obj)
-            continue
-        obj.name = obj.data.name = base
-        for index, material in enumerate(obj.data.materials):
-            look = material.name.removeprefix("live_").split(".")[0]
-            obj.data.materials[index] = wood[0] if look == "wood" else get_material(look)
-        parts[base] = obj
-    missing = names - parts.keys()
-    if missing:
-        fail(f"desk-scene.glb has no {', '.join(sorted(missing))}")
-    for material in imported:
-        bpy.data.materials.remove(material)
-
+    """The hardware bench with its shelf, instruments and tools, and the chair."""
     bench_top = bounds(ref("HARDWARE_BENCH_TOP"))[1].z
+    shelf_top = bounds(ref("SHELF_BOARD"))[1].z
+    place = kit.TO_BLENDER.inverted() @ ref("ZONE_EAST").matrix_world @ kit.TO_BLENDER
+    parts = {}
+
+    def make(name):
+        parts[name] = Part(name, place)
+        return parts[name]
+
+    bench(make, bench_top, shelf_top)
+    bench_tools(make, bench_top)
+    parts["CHAIR"] = Part("CHAIR")
+    chair(parts["CHAIR"])
+
     on_mat = bench_top + 0.003
     supports = {
         "HARDWARE_BENCH": (0, "the floor"), "CHAIR": (0, "the floor"),
@@ -724,9 +827,13 @@ def build_bench(scene, wood):
         "SOLDER_SPOOL": (bench_top, "the bench"), "BREADBOARD": (on_mat, "the bench mat"),
         "DEV_BOARD": (bench_top, "the bench"),
     }
-    for name, obj in parts.items():
+    for name, part in parts.items():
+        obj = part.build()
+        for index, material in enumerate(obj.data.materials):
+            if material.name == "wood":
+                obj.data.materials[index] = wood[0]
+        bpy.context.view_layer.update()
         box_uv(obj, wood[1], "y")
-        soften(obj, 50)
         parent = "ROOM" if name == "CHAIR" else "ZONE_EAST"
         metal = split_metal(obj)
         scene.add(obj, STATIC, parent)
@@ -753,7 +860,7 @@ def build_stm32(scene):
                w, "anodised", bevel=0.0018)
     case.prism([(0.022, 0.0665), (0.022, top), (front - 0.012, top), (front, 0.0665)], w, "anodised", bevel=0.0014)
     deck = [(0.022, deck_edge), (front, deck_edge), (0.066, -0.062), (0.066, bottom + 0.003), (0.022, bottom + 0.003)]
-    case.prism(deck, w, "anodised", bevel=0.0018)
+    case.prism(deck, w, "anodised_deck", bevel=0.0018)
 
     # The upright face, with a window onto the board.
     face_y = (0.0665 + deck_edge) / 2
@@ -855,7 +962,7 @@ def controls(case, metal, front, deck_edge):
         metal.ring(0.0088, 0.0076, 0.0022, on_deck(x, 0.0005), "anodised_trim", sides=20, bevel=0.0005, rotate=tilt)
         case.cylinder(0.0073, 0.0045, on_deck(x, 0.0014), "amber" if i == 2 else "shell", axis="z", sides=18, bevel=0.001, rotate=tilt)
     for i in range(6):
-        case.box((0.002, 0.024, 0.0012), on_deck(0.007 + i * 0.0045, 0.0001), "rubber", rotate=tilt)
+        case.box((0.0026, 0.026, 0.0012), on_deck(0.0045 + i * 0.0054, 0.0001), "rubber", rotate=tilt)
     metal.ring(0.0135, 0.0102, 0.005, on_deck(0.066, 0.0014), "anodised_trim", sides=24, bevel=0.0012, rotate=tilt)
     case.cylinder(0.0104, 0.002, on_deck(0.066, 0.0002), "rubber", axis="z", sides=24, rotate=tilt)
     metal.box((0.0032, 0.0032, 0.0008), on_deck(0.0688, 0.0014), "gold", rotate=tilt)
@@ -940,6 +1047,7 @@ def check_scene(scene):
 
     on_desk = ("MONITOR", "KEYBOARD", "MOUSE", "MUG", "DESK_LAMP", "DESK_LAMP_ARM")
     pairs = [(a, b) for i, a in enumerate(on_desk) for b in on_desk[i + 1:] if {a, b} != {"DESK_LAMP", "DESK_LAMP_ARM"}]
+    pairs += [("DESK_LAMP_ARM", "MAIN_DESK"), ("DESK_LAMP_ARM", "ROOM_WALL_NORTH"), ("DESK_LAMP", "ROOM_WALL_NORTH")]
     pairs += [("SERVER_RACK", "ROOM_WALL_WEST"), ("MAIN_DESK", "ROOM_WALL_NORTH"), ("STM32_MONITOR", "INSTRUMENT_SHELF_METAL")]
     for one, two in pairs:
         if tree(one).overlap(tree(two)):
@@ -979,6 +1087,22 @@ def set_world():
     background.inputs["Strength"].default_value = 0.35
 
 
+def write_site_environment():
+    """The HDRI at a quarter of its size. Reflections are blurred anyway, and it is 12 times smaller."""
+    source = load_image(next((CACHE / "monochrome_studio_02").glob("*.hdr")), False)
+    width, height = source.size
+    pixels = np.empty(width * height * 4, dtype=np.float32)
+    source.pixels.foreach_get(pixels)
+    small = pixels.reshape(height // 4, 4, width // 4, 4, 4).mean(axis=(1, 3))
+    image = bpy.data.images.new("environment", width // 4, height // 4, float_buffer=True, is_data=True)
+    image.pixels.foreach_set(small.ravel())
+    image.file_format = "HDR"
+    image.filepath_raw = str(SITE_ENVIRONMENT)
+    SITE_ENVIRONMENT.parent.mkdir(parents=True, exist_ok=True)
+    image.save()
+    bpy.data.images.remove(image)
+
+
 # Previews
 
 
@@ -999,7 +1123,7 @@ def render_previews():
         scene.collection.objects.link(obj)
 
     # The room is closed, so the HDRI cannot reach in. These stand in for the site's lights.
-    light("lamp", "POINT", (-0.54, 1.2, 1.44), 9, (1, 0.79, 0.56), 0.04)
+    light("lamp", "POINT", (-0.5, 1.47, 1.37), 9, (1, 0.79, 0.56), 0.04)
     for spot in ((0, 0.1, 2.5), (0.6, 0.6, 2.5), (-0.7, -0.4, 2.5)):
         light("fill", "AREA", spot, 18, (0.9, 0.93, 1), 1.2)
     scene.render.engine = "BLENDER_EEVEE"
@@ -1043,6 +1167,7 @@ def main():
     scene = Scene()
     wood = pbr_material("walnut", "wood", 0xA89A90)
     plaster = pbr_material("plaster", "plaster", 0x8E9196, 0.8)
+    edit_pixels(colour_image_of_mix(plaster[0]), clean_plaster)
     fabric = pbr_material("wool", "fabric", 0x5C5F64)
 
     build_room(scene, plaster)
@@ -1055,6 +1180,7 @@ def main():
     build_stm32(scene)
     organise(scene)
     set_world()
+    write_site_environment()
     bpy.ops.outliner.orphans_purge(do_recursive=True)
 
     problems = check_scene(scene)

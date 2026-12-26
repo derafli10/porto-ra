@@ -19,6 +19,13 @@ const ALERT_FILL = new Color(0x6a4448)
 const ALERT_LAMP = new Color(0xd8283a)
 
 /**
+ * How strongly surfaces reflect the studio image, normally and during the S4 alert. The
+ * image is white, so left alone it would wash out the red.
+ */
+export const REFLECTION = 0.25
+export const REFLECTION_ALERT = 0.06
+
+/**
  * PRD 01 caps the rig at one ambient plus two realtime lights so it stays
  * compatible with baked lighting. Screens and LEDs glow through emissive materials.
  */
@@ -26,14 +33,14 @@ export function createLightRig(fogColor: number): LightRig {
   const group = new Group()
   group.name = 'LIGHT_RIG'
 
-  const ambient = new AmbientLight(0xdfe4ea, 0.9)
+  const ambient = new AmbientLight(0xdfe4ea, 0.65)
 
-  const fill = new DirectionalLight(0xe6ebf2, 1.4)
+  const fill = new DirectionalLight(0xe6ebf2, 1)
   fill.position.set(-1.6, 2.8, 1.4)
 
   const lamp = new PointLight(0xffc98f, 1.8, 6, 2)
-  // Just under LAMP_HEAD in greybox/northDesk.ts.
-  lamp.position.set(-0.54, DESK_TOP_Y + 0.485, -1.2)
+  // Under the lamp's shade, see LAMP_X in scripts/blender_assemble_scene.py.
+  lamp.position.set(-0.5, DESK_TOP_Y + 0.415, -1.47)
 
   group.add(ambient, fill, lamp)
 

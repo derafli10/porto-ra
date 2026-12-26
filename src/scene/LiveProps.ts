@@ -1,6 +1,7 @@
 import { Frustum, MathUtils, Matrix4, Mesh } from 'three'
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { MESH } from './contracts'
+import { REFLECTION, REFLECTION_ALERT } from './lighting'
 import type { LightRig } from './lighting'
 import type { CanvasScreen } from './screens/CanvasScreen'
 import { DesktopCanvas } from './screens/DesktopCanvas'
@@ -62,6 +63,7 @@ export class LiveProps {
     const alert = MathUtils.smoothstep(progress, ALERT_FROM, ALERT_FULL)
     this.lights.setAlert(alert)
     this.leds?.setAlert(alert)
+    this.scene.environmentIntensity = MathUtils.lerp(REFLECTION, REFLECTION_ALERT, alert)
     this.frustum.setFromProjectionMatrix(
       this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )

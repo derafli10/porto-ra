@@ -7,7 +7,7 @@ Three.js, GSAP and Lenis.
 npm install
 npm run dev            # http://localhost:5173, add ?debug=true for the scene inspector
 npm run verify         # type check and production build
-npm run models         # rebuild the 3D models, needs Blender 5.3
+npm run models         # bake the 3D models again, needs Blender 5.3
 npm run audit:assets   # sizes, textures, draw calls and mesh names, after a build
 ```
 
@@ -22,24 +22,23 @@ in `src/i18n`.
 
 ## 3D models
 
-The three files in `public/models` are built by the scripts in `scripts/blender`. The rack
-and the STM32 unit are stand-ins until the real homelab and KiCad board are modelled. If a
-file is missing, its part of the room falls back to the greybox.
+The three files in `public/models` are baked from `blender/workspace_wip.blend`. If one is
+missing, its part of the room falls back to the greybox.
 
 ```sh
-npm run models                    # all three
+npm run models                    # bake and export all three, about two minutes
 npm run models -- stm32 --draft   # one of stm32, rack, desk, with quick grainy shadows
-npm run models -- --blend         # also saves editable .blend files next to the scripts
 ```
 
-Set `BLENDER` to the program's full path if it is not found. Colours are at the top of
-`kit.py`. Desk and screen heights come from `src/scene/layout.ts`. The command overwrites
-`public/models`, so once you edit a model by hand, leave it out of the build.
+The `.blend` file is only read, so changes made in Blender are exported too. Set `BLENDER` to
+the program's full path if it is not found. Image sizes, brightness and triangle limits are at
+the top of `scripts/blender_export_site.py`.
 
-### Workspace scene in progress
+The rack and the STM32 unit are stand-ins until the real homelab and KiCad board are modelled.
 
-A more detailed room, put together from `blender/raw_assets` and Poly Haven. Nothing on the
-site uses it yet.
+### Building the scene
+
+Git does not store the `.blend` file or `blender/raw_assets`. With those assets in place:
 
 ```sh
 python scripts/fetch_polyhaven_assets.py
@@ -47,8 +46,8 @@ blender --background --factory-startup --python scripts/blender_assemble_scene.p
 blender --background blender/workspace_wip.blend --python scripts/blender_audit_prep.py
 ```
 
-The build starts from nothing and overwrites `blender/workspace_wip.blend`, so save hand
-edits under another name.
+This starts from nothing and overwrites `blender/workspace_wip.blend`, so save hand edits
+under another name. It also writes `public/env/workspace.hdr`, which metal reflects.
 
 ### By hand
 

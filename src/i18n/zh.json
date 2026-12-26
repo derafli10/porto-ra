@@ -76,5 +76,7 @@
   "s4.operator": "操作员: Rafliza Ardiansa",
   "s4.loading": "正在加载个人主页",
   "load.scene": "正在加载 3D 工作台",
+  "footer.models": "3D 模型（已为本站修改）：",
+  "footer.by": "作者：{author}",
   "footer.fonts": "字体：JetBrains Mono、Playfair Display 与 Inter，采用 SIL Open Font License 1.1 授权。"
 }

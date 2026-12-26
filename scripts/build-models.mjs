@@ -1,31 +1,36 @@
-// Builds public/models with Blender 5.3: npm run models [-- stm32 rack desk]
-// Add --blend to also save editable .blend files, or --draft for quick, grainy shadows.
+// Bakes blender/workspace_wip.blend into public/models: npm run models [-- stm32 rack desk]
+// Add --draft for quick, grainy shadows. Files are replaced only if every one was built.
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import * as layout from '../src/scene/layout.ts'
 import { readGlb } from './glb.mjs'
 
+/** What each file must contain. The app checks sizes and positions again when it loads. */
 const MODELS = {
-  stm32: { script: 'stm32_monitor.py', file: 'stm32-monitor' },
-  rack: { script: 'server_rack.py', file: 'server-rack' },
-  desk: { script: 'desk_scene.py', file: 'desk-scene' },
+  stm32: { file: 'stm32-monitor', names: ['STM32_MONITOR', 'HEALTH_OLED_SCREEN'] },
+  rack: { file: 'server-rack', names: ['SERVER_RACK', 'SERVER_LED_01'] },
+  desk: { file: 'desk-scene', names: ['ROOM', 'ZONE_NORTH', 'MONITOR_SCREEN', 'ZONE_SOUTH', 'BACK_WALL_WINDOW'] },
 }
 const USUAL_PLACES = [
   'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe',
   '/Applications/Blender.app/Contents/MacOS/Blender',
 ]
-const scripts = resolve(import.meta.dirname, 'blender')
+const script = resolve(import.meta.dirname, 'blender_export_site.py')
+const scene = resolve(import.meta.dirname, '../blender/workspace_wip.blend')
 const target = resolve(import.meta.dirname, '../public/models')
 
 const args = process.argv.slice(2)
-const keepBlend = args.includes('--blend')
 const draft = args.includes('--draft')
 const wanted = args.filter((arg) => !arg.startsWith('--'))
 const unknown = wanted.filter((name) => !(name in MODELS))
 if (unknown.length > 0) {
   console.error(`Unknown model ${unknown.join(', ')}. Choose from ${Object.keys(MODELS).join(', ')}.`)
+  process.exit(1)
+}
+
+if (!existsSync(scene)) {
+  console.error('blender/workspace_wip.blend is missing. The README says how to build it.')
   process.exit(1)
 }
 
@@ -37,12 +42,12 @@ const names = wanted.length > 0 ? wanted : Object.keys(MODELS)
 const threads = Math.max(1, Math.floor(availableParallelism() / names.length))
 
 /** Resolves to Blender's exit code and everything it printed. */
-function run(script, settings) {
+function run(settings) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       blender,
-      ['--background', '--factory-startup', '--threads', String(threads), '--python-exit-code', '1',
-        '--python', join(scripts, script), '--', JSON.stringify(settings)],
+      ['--background', '--factory-startup', '--threads', String(threads), scene, '--python-exit-code', '1',
+        '--python', script, '--', JSON.stringify(settings)],
     )
     let output = ''
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => (output += data))
@@ -51,31 +56,39 @@ function run(script, settings) {
   })
 }
 
+/** Returns the finished file, or null when something was wrong with it. */
 async function build(name) {
-  const { script, file } = MODELS[name]
+  const { file, names: wantedNames } = MODELS[name]
   const out = join(work, `${file}.glb`)
-  const settings = { out, draft, layout: { ...layout } }
-  if (keepBlend) settings.blend = join(scripts, `${file}.blend`)
   const started = performance.now()
-  const { code, output } = await run(script, settings)
+  const { code, output } = await run({ model: name, out, draft })
   for (const line of output.split('\n')) if (line.startsWith('[models]')) console.log(line.trim())
   if (code !== 0 || !existsSync(out)) {
-    console.error(`${name} failed, so public/models/${file}.glb was not touched.`)
-    console.error(output.trim().split('\n').slice(-25).join('\n'))
-    process.exitCode = 1
-    return
+    console.error(`${name} failed.\n${output.trim().split('\n').slice(-25).join('\n')}`)
+    return null
   }
   const { json } = readGlb(out)
+  const present = new Set(json.nodes.map((node) => node.name))
+  const missing = wantedNames.filter((wantedName) => !present.has(wantedName))
+  if (missing.length > 0) {
+    console.error(`${name} failed. It has no ${missing.join(', ')}.`)
+    return null
+  }
   const primitives = json.nodes.flatMap(({ mesh }) => (mesh === undefined ? [] : json.meshes[mesh].primitives))
   const triangles = primitives.reduce((sum, { indices }) => sum + json.accessors[indices].count / 3, 0)
-  copyFileSync(out, join(target, `${file}.glb`))
   const kb = (statSync(out).size / 1024).toFixed(0)
   const seconds = ((performance.now() - started) / 1000).toFixed(0)
   console.log(`${file}.glb: ${kb} KB, ${primitives.length} draw calls, ${triangles} triangles, ${seconds} s`)
+  return { from: out, to: join(target, `${file}.glb`) }
 }
 
 try {
-  await Promise.all(names.map(build))
+  const built = await Promise.all(names.map(build))
+  if (built.every(Boolean)) for (const { from, to } of built) copyFileSync(from, to)
+  else {
+    console.error('Nothing in public/models was changed.')
+    process.exitCode = 1
+  }
 } catch (error) {
   console.error(`Could not start Blender (${error.message}). Set BLENDER to its full path.`)
   process.exitCode = 1

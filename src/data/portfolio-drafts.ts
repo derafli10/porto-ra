@@ -63,7 +63,7 @@ export const draftFeatured = (): readonly FeaturedProject[] => [
   {
     id: 'homelab',
     title: same('Homelab Self-Hosted Infrastructure'),
-    tagline: same('Self-hosted services on a small open-frame rack.'),
+    tagline: same('Self-hosted services on a home server rack.'),
     year: 'Year',
     category: 'iot-homelab',
     stack: ['Proxmox', 'Docker'],

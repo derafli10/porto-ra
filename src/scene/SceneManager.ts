@@ -172,8 +172,9 @@ export class SceneManager {
       return
     }
     this.assets = assets
-    await Promise.all(
-      files.map(async ({ name, bytes }) => {
+    await Promise.all([
+      this.loadReflections(assets),
+      ...files.map(async ({ name, bytes }) => {
         let received = 0
         try {
           const model = await assets.load(name, (piece) => {
@@ -189,7 +190,7 @@ export class SceneManager {
           if (import.meta.env.DEV) console.warn(`[models] ${name} failed, keeping the greybox:`, error)
         }
       }),
-    )
+    ])
     assets.dispose()
     this.assets = null
     this.checkFrameRate()
@@ -218,12 +219,25 @@ export class SceneManager {
 
     this.assets?.dispose()
     this.live.dispose()
+    this.scene.environment?.dispose()
+    this.scene.environment = null
     disposeObject(this.scene)
     this.scene.clear()
     this.renderer.dispose()
     // Browsers cap live contexts, so release this one now instead of at GC.
     this.renderer.forceContextLoss()
     canvas.remove()
+  }
+
+  /** Without it metal is only darker, so a failure is no reason to stop. */
+  private async loadReflections(assets: AssetLoader): Promise<void> {
+    try {
+      const environment = await assets.loadEnvironment()
+      if (this.disposed) environment.dispose()
+      else this.scene.environment = environment
+    } catch (error) {
+      if (import.meta.env.DEV && !this.disposed) console.warn('[models] No reflections:', error)
+    }
   }
 
   /**

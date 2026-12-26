@@ -1,6 +1,8 @@
+import { DataTexture, EquirectangularReflectionMapping, LinearFilter } from 'three'
 import type { Group, WebGLRenderer } from 'three'
 import type { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 
 export interface ModelFile {
@@ -10,6 +12,7 @@ export interface ModelFile {
 }
 
 const FOLDER = '/models/'
+const ENVIRONMENT = '/env/workspace.hdr'
 
 /**
  * Loads compressed `.glb` files with progress in real bytes. Each decoder downloads only
@@ -60,6 +63,20 @@ export class AssetLoader {
     const buffer = await readAll(response, onBytes)
     const { scene } = await this.loader.parseAsync(buffer, FOLDER)
     return scene
+  }
+
+  /** What metal reflects. The renderer blurs it for rough surfaces by itself. */
+  async loadEnvironment(): Promise<DataTexture> {
+    const response = await fetch(ENVIRONMENT, { signal: this.abort.signal })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const { data, width, height, type } = new HDRLoader().parse(await response.arrayBuffer())
+    const texture = new DataTexture(data, width, height, undefined, type)
+    texture.mapping = EquirectangularReflectionMapping
+    texture.minFilter = LinearFilter
+    texture.magFilter = LinearFilter
+    texture.flipY = true
+    texture.needsUpdate = true
+    return texture
   }
 
   /** Stops downloads still under way and closes the decoder workers. */

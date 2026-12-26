@@ -19,9 +19,9 @@ export const HOTSPOT_CONTENT: Readonly<Record<HotspotId, HotspotContent>> = {
     label: { en: 'Homelab', id: 'Homelab', zh: '家庭实验室' },
     title: same('homelab-01'),
     summary: {
-      en: 'Self-hosted services on a small open-frame rack.',
-      id: 'Layanan self-hosted di rak open-frame kecil.',
-      zh: '在小型开放式机架上运行的自托管服务。',
+      en: 'Self-hosted services on a home server rack.',
+      id: 'Layanan self-hosted di rak server rumah.',
+      zh: '在家用服务器机架上运行的自托管服务。',
     },
     tags: ['Proxmox', 'Docker'],
     caseStudy: 'homelab',

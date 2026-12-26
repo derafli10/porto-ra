@@ -109,7 +109,7 @@ else {
     console.log(`${kb(size)}  ${file}`)
   }
 }
-for (const folder of ['public/fonts', 'public/images']) {
+for (const folder of ['public/fonts', 'public/images', 'public/env']) {
   if (!existsSync(folder)) continue
   let size = 0
   for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {

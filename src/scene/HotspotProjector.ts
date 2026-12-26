@@ -7,8 +7,8 @@ import { MESH } from './contracts'
 
 /** Object each hotspot belongs to, and the point its line touches, in that object's space. */
 const TARGETS: Readonly<Record<HotspotId, { mesh: string; anchor: Vector3 }>> = {
-  // Right end of the first mini PC.
-  homelab: { mesh: MESH.serverRack, anchor: new Vector3(0.17, 0.46, 0.21) },
+  // Right end of the first server below the blank panel.
+  homelab: { mesh: MESH.serverRack, anchor: new Vector3(0.26, 0.407, 0.273) },
   // Right edge of the enclosure.
   stm32: { mesh: MESH.stm32Monitor, anchor: new Vector3(0.11, 0.03, 0.04) },
 }
