@@ -2,6 +2,11 @@
   color-scheme: dark;
 
   --color-stage: #0e0f11;
+  --color-panel: #15181b;
+  --color-line: #343a40;
+  --color-text: #dadcd9;
+  --color-text-muted: #9aa19d;
+  --color-signal: #d6973a;
 
   /* Layer order from PRD 00, section 3. */
   --z-canvas: 1;

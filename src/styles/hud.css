@@ -1,0 +1,120 @@
+.hotspots {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-hud);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hotspot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  visibility: hidden;
+  /* Out faster than in, so a card never trails the camera. */
+  transition:
+    opacity 120ms linear,
+    visibility 0s 120ms;
+}
+
+.hotspot[data-visible='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 240ms ease-out;
+}
+
+.hotspot__leader {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--hotspot-leader, 0);
+  height: 1px;
+  background: var(--color-signal);
+}
+
+.hotspot__leader::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 7px;
+  height: 7px;
+  background: var(--color-signal);
+}
+
+.hotspot__card {
+  position: absolute;
+  top: var(--hotspot-offset, 0);
+  left: var(--hotspot-leader, 0);
+  width: 288px;
+  padding: 20px;
+  border: 1px solid var(--color-line);
+  border-left-color: var(--color-signal);
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+.hotspot[data-docked='true'] {
+  top: auto;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+}
+
+.hotspot[data-docked='true'] .hotspot__leader {
+  display: none;
+}
+
+.hotspot[data-docked='true'] .hotspot__card {
+  position: static;
+  width: auto;
+}
+
+.hotspot__label {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.hotspot__title {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.hotspot__summary {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.hotspot__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hotspot__tag {
+  padding: 2px 8px;
+  border: 1px solid var(--color-line);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  /* Keeps the pluses in C++ apart. */
+  font-variant-ligatures: none;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hotspot,
+  .hotspot[data-visible='true'] {
+    transition: none;
+  }
+}

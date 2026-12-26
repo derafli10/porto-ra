@@ -17,6 +17,7 @@ export class DebugPanel {
     this.gui.domElement.setAttribute('data-lenis-prevent', '')
     this.addScrollFolder(scroll)
     this.addCameraFolder(manager)
+    this.addScreensFolder(manager)
     this.addLightingFolder(manager)
   }
 
@@ -116,6 +117,21 @@ export class DebugPanel {
     folder.add(readout, 'position').listen().disable()
     folder.add(readout, 'lookAt').name('look at').listen().disable()
     folder.add(readout, 'coverage').name('screen cover').listen().disable()
+  }
+
+  private addScreensFolder({ live }: SceneManager): void {
+    const counts = {
+      get desktop() {
+        return live.desktop?.redraws ?? 0
+      },
+      get oled() {
+        return live.oled?.redraws ?? 0
+      },
+    }
+    const folder = this.gui.addFolder('Screens').close()
+    folder.add(live, 'frozen').name('freeze')
+    folder.add(counts, 'desktop').name('OS redraws').listen().disable()
+    folder.add(counts, 'oled').name('OLED redraws').listen().disable()
   }
 
   private addLightingFolder({ lights, renderer }: SceneManager): void {

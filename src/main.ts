@@ -1,12 +1,14 @@
 import 'lenis/dist/lenis.css'
 import './styles/fonts.css'
 import './styles/base.css'
+import './styles/hud.css'
 import { AppStateMachine } from './core/AppStateMachine'
 import { EventBus } from './core/EventBus'
 import { watchMotionPreference } from './core/motionPreference'
 import { ScrollController } from './core/ScrollController'
 import { syncStateToProgress } from './core/scrollStates'
 import { SceneManager } from './scene/SceneManager'
+import { HotspotManager } from './ui/HotspotManager'
 
 function bootstrap(): () => void {
   const container = document.querySelector<HTMLElement>('#app')
@@ -28,6 +30,8 @@ function bootstrap(): () => void {
   const scene = SceneManager.create(container, bus)
   if (scene) {
     cleanups.push(() => scene.dispose())
+    const hotspots = new HotspotManager(container, bus)
+    cleanups.push(() => hotspots.dispose())
     cleanups.push(watchMotionPreference(bus))
     scene.start()
     // After start(), so a reload partway down the page syncs from INTRO.

@@ -15,8 +15,10 @@ import { disposeObject } from './dispose'
 import { measureScreen } from './frustumHandoff'
 import type { ScreenTarget } from './frustumHandoff'
 import { createGreybox } from './greybox'
+import { HotspotProjector } from './HotspotProjector'
 import { createLightRig } from './lighting'
 import type { LightRig } from './lighting'
+import { LiveProps } from './LiveProps'
 
 const BACKGROUND = 0x0e0f11
 const MAX_DPR_DESKTOP = 2
@@ -30,9 +32,11 @@ export class SceneManager {
   readonly rig = new CameraRig()
   readonly lights: LightRig
   readonly renderer: WebGLRenderer
+  readonly live: LiveProps
 
   private readonly bus: EventBus
   private readonly unsubscribers: ReadonlyArray<() => void>
+  private readonly hotspots: HotspotProjector
   private readonly screen: ScreenTarget
   private readonly resizeObserver: ResizeObserver
   private readonly pauseReasons = new Set<PauseReason>()
@@ -80,9 +84,15 @@ export class SceneManager {
       this.scene.getObjectByName(MESH.monitorScreen),
       this.rig.pivot.position.z,
     )
+    this.live = new LiveProps(this.scene, renderer)
+    this.hotspots = new HotspotProjector(this.scene, bus)
 
     this.unsubscribers = [
-      bus.on('state:change', ({ to }) => this.setPaused('profile', isProfileState(to))),
+      bus.on('state:change', ({ to }) => {
+        this.setPaused('profile', isProfileState(to))
+        // The loop stops here, so nothing else would clear a card left on screen.
+        if (isProfileState(to)) this.hotspots.hideAll()
+      }),
       bus.on('scroll:progress', ({ progress }) => {
         this.progress = progress
         this.followScroll()
@@ -135,6 +145,7 @@ export class SceneManager {
     canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
 
+    this.live.dispose()
     disposeObject(this.scene)
     this.scene.clear()
     this.renderer.dispose()
@@ -165,13 +176,17 @@ export class SceneManager {
     }
   }
 
-  private render(): void {
-    this.renderer.render(this.scene, this.rig.camera)
+  private render(time = performance.now()): void {
+    const { camera } = this.rig
+    this.scene.updateMatrixWorld()
+    this.live.update(time, camera, this.reducedMotion)
+    this.hotspots.update(camera, this.size.x, this.size.y, this.progress)
+    this.renderer.render(this.scene, camera)
   }
 
-  private readonly tick = (): void => {
+  private readonly tick = (time: number): void => {
     this.frameId = requestAnimationFrame(this.tick)
-    this.render()
+    this.render(time)
   }
 
   private readonly handleVisibility = (): void => {
@@ -205,6 +220,7 @@ export class SceneManager {
     }
     renderer.setPixelRatio(pixelRatio)
     renderer.setSize(width, height, false)
+    this.size.set(width, height)
     this.rig.setAspect(width / height)
     this.followScroll()
     // Resizing clears the canvas; redraw now so it never flashes empty.

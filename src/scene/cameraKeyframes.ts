@@ -16,6 +16,8 @@ export interface CameraKeyframe {
   id: string
   /** Scroll progress at which the camera arrives. */
   progress: number
+  /** Scroll progress until which it stays there. Default: leaves at once. */
+  holdUntil?: number
   yaw: number
   /** `cover` resolves to the frustum handoff distance for the current aspect. */
   dollyZ: number | 'cover'
@@ -43,9 +45,10 @@ const RACK: Subject = { distance: 1.25, width: 0.64 }
 const STM32: Subject = { distance: 1.46, width: 0.24 }
 
 /**
- * PRD 01 section 3, with two changes. K0 backs off from -0.45 and, like K1 and K7,
+ * PRD 01 section 3, with three changes. K0 backs off from -0.45 and, like K1 and K7,
  * looks slightly down so the desk shows. K6 moves in from -0.40 so the 5 cm OLED is
- * about 17% of the frame height instead of 6.5%.
+ * about 17% of the frame height instead of 6.5%. K6 also arrives at 0.66, not 0.68, and
+ * holds, so there is time to read its hotspot card.
  */
 export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
   { id: 'K0_INTRO', progress: 0, yaw: 0, dollyZ: -0.2, fov: 42, eyeY: DESK_EYE_Y, subject: MONITOR },
@@ -64,7 +67,8 @@ export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
   { id: 'K5_HW_WIDE', progress: 0.58, yaw: EAST, dollyZ: 0.2, fov: 48 },
   {
     id: 'K6_STM32_FOCUS',
-    progress: 0.68,
+    progress: 0.66,
+    holdUntil: 0.71,
     yaw: EAST,
     dollyZ: -1.05,
     fov: 40,
@@ -83,6 +87,10 @@ export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
   { id: 'K8_FULL_HANDOFF', progress: 0.92, yaw: FULL_TURN, dollyZ: 'cover', fov: 40 },
 ]
 
+function departure(keyframe: CameraKeyframe): number {
+  return keyframe.holdUntil ?? keyframe.progress
+}
+
 /** GSAP's `power2.inOut`. */
 function easeInOut(t: number): number {
   return t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2
@@ -97,7 +105,7 @@ function interpolateYaw(from: CameraKeyframe, to: CameraKeyframe, t: number): nu
     return lerp(from.yaw, to.yaw, easeInOut(t))
   }
   // Cubic Hermite: meets the requested speed at both ends.
-  const span = to.progress - from.progress
+  const span = to.progress - departure(from)
   const t2 = t * t
   const t3 = t2 * t
   return (
@@ -144,7 +152,9 @@ export function samplePose(
 
   const from = CAMERA_KEYFRAMES[next - 1]
   const to = CAMERA_KEYFRAMES[next]
-  const t = (progress - from.progress) / (to.progress - from.progress)
+  const leaves = departure(from)
+  if (progress <= leaves) return poseAt(from, aspect, screen)
+  const t = (progress - leaves) / (to.progress - leaves)
 
   // Reduced motion cuts between the framed views instead of travelling.
   if (reducedMotion) return poseAt(t < 0.5 ? from : to, aspect, screen)
