@@ -5,7 +5,8 @@
   stroke-width: 1.5;
 }
 
-.draft-tag {
+.draft-tag,
+.status-tag {
   display: inline-block;
   margin-left: 12px;
   padding: 0 8px;
@@ -16,6 +17,11 @@
   font-weight: 400;
   line-height: 1.6;
   vertical-align: middle;
+}
+
+.status-tag {
+  border: 1px solid var(--border-color);
+  color: var(--accent-text);
 }
 
 .stack {

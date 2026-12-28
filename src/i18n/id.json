@@ -34,6 +34,7 @@
   "project.meta": "{year}, {category}",
   "project.stack": "Dibuat dengan",
   "project.draft": "Draf",
+  "project.inProgress": "Sedang dikerjakan",
   "project.prototype.evil": "LAUNCH_PROTO",
   "project.prototype.elegant": "Buka Prototype",
   "project.source": "Kode sumber",

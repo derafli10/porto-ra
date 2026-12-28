@@ -34,6 +34,7 @@
   "project.meta": "{year}，{category}",
   "project.stack": "使用技术",
   "project.draft": "草稿",
+  "project.inProgress": "进行中",
   "project.prototype.evil": "LAUNCH_PROTO",
   "project.prototype.elegant": "在线原型",
   "project.source": "源代码",

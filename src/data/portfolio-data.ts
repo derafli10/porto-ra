@@ -383,7 +383,21 @@ const PUBLISHED_FEATURED: readonly FeaturedProject[] = [
   },
 ]
 
-const PUBLISHED_ARCHIVE: readonly ArchiveProject[] = []
+const PUBLISHED_ARCHIVE: readonly ArchiveProject[] = [
+  {
+    id: 'smart-home-monitor',
+    title: same('Smart Home Monitor'),
+    year: '2026',
+    category: 'iot-homelab',
+    inProgress: true,
+    summary: {
+      en: 'An ESP32 meant to report room temperature, light and distance to a web dashboard that can also switch it on from afar. So far the light sensor reads on a breadboard and the dashboard is connected to its database.',
+      id: 'ESP32 yang dirancang mengirim suhu ruangan, cahaya, dan jarak ke dasbor web yang juga bisa menyalakannya dari jauh. Sejauh ini sensor cahaya sudah terbaca di breadboard dan dasbor sudah terhubung ke database.',
+      zh: '一块 ESP32，计划将室温、光照和距离数据发送到网页仪表盘，并可通过仪表盘远程开启设备。目前光敏传感器已在面包板上读数，仪表盘已连接数据库。',
+    },
+    stack: ['ESP32', 'DHT11', 'Next.js', 'Neon Postgres'],
+  },
+]
 
 const PUBLISHED_ACHIEVEMENTS: readonly AchievementItem[] = [
   {

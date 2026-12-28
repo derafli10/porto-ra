@@ -34,6 +34,7 @@
   "project.meta": "{year}, {category}",
   "project.stack": "Built with",
   "project.draft": "Draft",
+  "project.inProgress": "In progress",
   "project.prototype.evil": "LAUNCH_PROTO",
   "project.prototype.elegant": "Live prototype",
   "project.source": "Source code",

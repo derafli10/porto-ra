@@ -11,6 +11,10 @@ export function draftTag(): HTMLElement {
   return label('span', 'draft-tag', 'project.draft')
 }
 
+export function inProgressTag(): HTMLElement {
+  return label('span', 'status-tag', 'project.inProgress')
+}
+
 export function stackList(stack: readonly string[]): HTMLElement {
   const list = element('ul', 'stack')
   labelAttribute(list, 'aria-label', 'project.stack')

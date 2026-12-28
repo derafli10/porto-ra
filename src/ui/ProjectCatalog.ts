@@ -4,7 +4,7 @@ import { i18n } from '../i18n/I18nManager'
 import { element } from './dom'
 import { FilterGroup } from './FilterGroup'
 import type { FilterOption } from './FilterGroup'
-import { draftTag, projectLinks, stackList } from './projectParts'
+import { draftTag, inProgressTag, projectLinks, stackList } from './projectParts'
 import { content, label } from './text'
 
 const CATEGORIES: readonly ProjectCategory[] = [
@@ -45,6 +45,7 @@ function createEntry(project: ArchiveProject): HTMLElement {
   const main = element('div', 'entry__main')
   const heading = content('h3', 'entry__title', project.title)
   if (project.draft) heading.append(draftTag())
+  if (project.inProgress) heading.append(inProgressTag())
   main.append(heading, content('p', 'entry__summary', project.summary))
   item.append(
     element('p', 'entry__year', project.year),

@@ -48,6 +48,8 @@ interface ProjectBase {
   prototypeUrl?: string
   /** Set for entries from portfolio-drafts.ts. Never set this by hand. */
   draft?: boolean
+  /** Published but not finished: shows an "In progress" label. */
+  inProgress?: boolean
 }
 
 export interface FeaturedProject extends ProjectBase {
