@@ -79,7 +79,7 @@ export const HERO: Hero = {
 export const SKILL_GROUPS: readonly SkillGroup[] = [
   {
     title: { en: 'Embedded & Hardware', id: 'Embedded & Hardware', zh: '嵌入式与硬件' },
-    items: ['STM32', 'ESP32', { en: 'KiCad schematic and PCB', id: 'Skematik dan PCB KiCad', zh: 'KiCad 原理图与 PCB' }, 'FreeRTOS', 'I2C, SPI, UART', { en: 'CAN bus', id: 'CAN bus', zh: 'CAN 总线' }],
+    items: ['STM32', 'ESP32', { en: 'KiCad schematic and PCB', id: 'Skematik dan PCB KiCad', zh: 'KiCad 原理图与 PCB' }, 'FreeRTOS', 'I2C, SPI, UART', { en: 'CAN bus', id: 'CAN bus', zh: 'CAN 总线' }, { en: 'Analog circuit design', id: 'Desain rangkaian analog', zh: '模拟电路设计' }, 'LTspice'],
   },
   {
     title: { en: 'Software & Systems', id: 'Software & Sistem', zh: '软件与系统' },
@@ -87,7 +87,7 @@ export const SKILL_GROUPS: readonly SkillGroup[] = [
   },
   {
     title: { en: 'Web Development', id: 'Pengembangan Web', zh: 'Web 开发' },
-    items: ['Next.js', 'PostgreSQL', 'Tailwind CSS', { en: 'Git and CI/CD', id: 'Git dan CI/CD', zh: 'Git 与 CI/CD' }],
+    items: ['Next.js', 'PostgreSQL', 'PostGIS', 'Tailwind CSS', 'Nginx', { en: 'Git and CI/CD', id: 'Git dan CI/CD', zh: 'Git 与 CI/CD' }],
   },
   {
     title: { en: 'Networking & Security', id: 'Jaringan & Keamanan', zh: '网络与安全' },
@@ -103,6 +103,7 @@ export const SKILL_GROUPS: readonly SkillGroup[] = [
       { en: 'Logic analyzer', id: 'Logic analyzer', zh: '逻辑分析仪' },
       { en: 'Digital multimeter', id: 'Multimeter digital', zh: '数字万用表' },
       { en: 'SMD rework', id: 'Rework SMD', zh: 'SMD 返修' },
+      { en: 'Soldering', id: 'Menyolder', zh: '焊接' },
     ],
   },
 ]
