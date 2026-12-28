@@ -57,6 +57,12 @@
   white-space: nowrap;
 }
 
+button.link-button {
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .link-button:hover {
   border-color: var(--text-primary);
 }

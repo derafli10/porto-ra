@@ -1,4 +1,4 @@
-import { CONTACT_LINKS, SKILL_GROUPS } from '../data/portfolio-data'
+import { CONTACT_LINKS, EXPERIENCE, SKILL_GROUPS } from '../data/portfolio-data'
 import { i18n } from '../i18n/I18nManager'
 import type { TextKey } from '../i18n/I18nManager'
 import { element } from './dom'
@@ -43,6 +43,27 @@ export function createContact(): HTMLElement | null {
       i18n.bindAttribute(link, 'aria-label', () => i18n.t('link.newTab', { label, title: text }))
     }
     item.append(element('span', 'contact__label', label), link)
+    list.append(item)
+  }
+  section.append(list)
+  return section
+}
+
+export function createExperience(): HTMLElement | null {
+  if (EXPERIENCE.length === 0) return null
+  const section = createSection('experience', 'experience.title')
+  const list = element('ul', 'experience')
+  for (const { role, organization, years, points } of EXPERIENCE) {
+    const item = element('li', 'experience__item')
+    const head = element('div', 'experience__head')
+    head.append(
+      content('h3', 'experience__role', role),
+      element('p', 'experience__org', organization),
+      content('p', 'experience__years', years),
+    )
+    const details = element('ul', 'experience__points')
+    for (const point of points) details.append(content('li', '', point))
+    item.append(head, details)
     list.append(item)
   }
   section.append(list)

@@ -249,7 +249,51 @@
   color: var(--text-primary);
 }
 
+/* Experience: set like the skills sheet, the job on the left, what was done on the right. */
+
+.experience {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+  list-style: none;
+}
+
+.experience__item {
+  display: grid;
+  gap: 12px 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.experience__role {
+  margin: 0 0 4px;
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.experience__org,
+.experience__years {
+  margin: 0;
+}
+
+.experience__years {
+  color: var(--text-secondary);
+}
+
+.experience__points {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
 @media (min-width: 760px) {
+  .experience__item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    padding: 24px 0;
+  }
+
   .skills__group {
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
     align-items: baseline;

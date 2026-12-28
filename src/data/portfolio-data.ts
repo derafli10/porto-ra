@@ -7,6 +7,7 @@ import type {
   ArchiveProject,
   ContactLink,
   Education,
+  Experience,
   FeaturedId,
   FeaturedProject,
   Hero,
@@ -416,6 +417,41 @@ const PUBLISHED_ACHIEVEMENTS: readonly AchievementItem[] = [
       zh: '西爪哇教育厅，勿加泗县级',
     },
     highlight: { en: '1st place', id: 'Juara 1', zh: '第一名' },
+  },
+]
+
+export const EXPERIENCE: readonly Experience[] = [
+  {
+    role: { en: 'IT Support Technician Intern', id: 'IT Support Technician (Magang)', zh: 'IT 支持技术员（实习）' },
+    organization: 'PT Kiyokuni Indonesia',
+    years: { en: 'June to September 2025', id: 'Juni sampai September 2025', zh: '2025 年 6 月至 9 月' },
+    points: [
+      {
+        en: 'Gave first-line support to staff, finding and fixing hardware, software and network problems.',
+        id: 'Memberi dukungan teknis lini pertama kepada karyawan, mencari dan memperbaiki masalah perangkat keras, perangkat lunak, dan jaringan.',
+        zh: '为员工提供一线技术支持，排查并解决硬件、软件和网络问题。',
+      },
+      {
+        en: 'Installed, configured and maintained computers, printers and other office devices.',
+        id: 'Memasang, mengonfigurasi, dan merawat komputer, printer, dan perangkat kantor lainnya.',
+        zh: '安装、配置和维护电脑、打印机及其他办公设备。',
+      },
+      {
+        en: 'Watched network connections and troubleshot outages to keep downtime short.',
+        id: 'Memantau koneksi jaringan dan menangani gangguan supaya downtime tetap singkat.',
+        zh: '监控网络连接并排除故障，缩短停机时间。',
+      },
+      {
+        en: 'Managed user accounts, access rights and the IT asset inventory under company policy.',
+        id: 'Mengelola akun pengguna, hak akses, dan inventaris aset IT sesuai kebijakan perusahaan.',
+        zh: '按公司政策管理用户账户、访问权限和 IT 资产清单。',
+      },
+      {
+        en: "Wrote up problems and their fixes for the IT team, and helped with system upgrades.",
+        id: 'Mendokumentasikan masalah dan solusinya untuk tim IT, serta membantu upgrade sistem.',
+        zh: '为 IT 团队记录问题及解决方法，并协助系统升级。',
+      },
+    ],
   },
 ]
 

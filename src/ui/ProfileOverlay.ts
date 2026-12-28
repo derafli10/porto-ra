@@ -13,7 +13,7 @@ import { createFeaturedProjects } from './FeaturedProjects'
 import { ProfileHero } from './ProfileHero'
 import { createProfileNav, goTo } from './ProfileNav'
 import type { NavTarget } from './ProfileNav'
-import { createContact, createSkills } from './profileSections'
+import { createContact, createExperience, createSkills } from './profileSections'
 import { createProjectCatalog } from './ProjectCatalog'
 import { label } from './text'
 import { ThemeSwitcher } from './ThemeSwitcher'
@@ -124,7 +124,8 @@ export class ProfileOverlay {
     const parts: readonly [label: TextKey, section: HTMLElement | null][] = [
       ['nav.skills', createSkills()],
       ['nav.caseStudies', createFeaturedProjects((id) => this.caseStudy.open(id))],
-      ['nav.projects', createProjectCatalog()],
+      ['nav.projects', createProjectCatalog((id) => this.caseStudy.open(id))],
+      ['nav.experience', createExperience()],
       ['nav.education', createAchievements()],
       ['nav.contact', createContact()],
     ]

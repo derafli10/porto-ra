@@ -77,6 +77,14 @@ export interface AchievementItem {
   draft?: boolean
 }
 
+/** A job or internship. Projects done at school belong in the project lists instead. */
+export interface Experience {
+  role: LocalizedText
+  organization: string
+  years: LocalizedText
+  points: readonly LocalizedText[]
+}
+
 export interface Education {
   institution: LocalizedText
   program: LocalizedText
