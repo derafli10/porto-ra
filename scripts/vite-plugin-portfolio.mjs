@@ -45,6 +45,29 @@ export function modelManifest() {
 }
 
 /** Sharing previews need absolute addresses, so these tags wait for VITE_SITE_URL. */
+/** Tells search engines who the site is about. Keep in step with HERO and CONTACT_LINKS. */
+function person(origin) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: 'Rafliza Ardiansa',
+    alternateName: 'Muhammad Rafliza Ardiansa',
+    url: `${origin}/`,
+    image: `${origin}/images/potrait-hero.webp`,
+    jobTitle: 'Software & Hardware Engineer',
+    affiliation: {
+      '@type': 'CollegeOrUniversity',
+      name: 'IPB University',
+      department: { '@type': 'Organization', name: 'Vocational School, Applied Computer Engineering' },
+    },
+    knowsAbout: ['Embedded systems', 'STM32', 'ESP32', 'PCB design', 'Web development', 'Next.js'],
+    sameAs: [
+      'https://github.com/derafli10',
+      'https://www.linkedin.com/in/muhammad-rafliza-ardiansa-318184353',
+    ],
+  }
+}
+
 export function socialTags(siteUrl) {
   return {
     name: 'portfolio-social-tags',
@@ -62,6 +85,12 @@ export function socialTags(siteUrl) {
         meta('og:image', `${origin}/og.png`),
         meta('og:image:width', '1200'),
         meta('og:image:height', '630'),
+        {
+          tag: 'script',
+          attrs: { type: 'application/ld+json' },
+          children: JSON.stringify(person(origin)),
+          injectTo: 'head',
+        },
       ]
     },
   }
