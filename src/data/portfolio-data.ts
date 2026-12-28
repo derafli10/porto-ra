@@ -97,7 +97,11 @@ export const SKILL_GROUPS: readonly SkillGroup[] = [
 ]
 
 /** The Contact section appears with the first entry here. */
-export const CONTACT_LINKS: readonly ContactLink[] = []
+export const CONTACT_LINKS: readonly ContactLink[] = [
+  { label: 'Email', text: 'raflizaardiansa10@gmail.com', href: 'mailto:raflizaardiansa10@gmail.com' },
+  { label: 'LinkedIn', text: 'Muhammad Rafliza Ardiansa', href: 'https://www.linkedin.com/in/muhammad-rafliza-ardiansa-318184353' },
+  { label: 'GitHub', text: 'github.com/derafli10', href: 'https://github.com/derafli10' },
+]
 
 export const CATEGORY_LABELS: Readonly<Record<ProjectCategory, LocalizedText>> = {
   'software-fullstack': { en: 'Software', id: 'Software', zh: '软件' },
