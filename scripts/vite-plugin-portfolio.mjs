@@ -69,11 +69,30 @@ function person(origin) {
 }
 
 export function socialTags(siteUrl) {
+  const origin = siteUrl ? siteUrl.replace(/\/+$/, '') : ''
   return {
     name: 'portfolio-social-tags',
+    /** robots.txt names the sitemap, and a sitemap needs the full address, so both come from VITE_SITE_URL. */
+    generateBundle() {
+      const robots = ['User-agent: *', 'Allow: /']
+      if (origin) {
+        robots.push('', `Sitemap: ${origin}/sitemap.xml`)
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sitemap.xml',
+          source: [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+            `  <url><loc>${origin}/</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url>`,
+            '</urlset>',
+            '',
+          ].join('\n'),
+        })
+      }
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `${robots.join('\n')}\n` })
+    },
     transformIndexHtml() {
-      if (!siteUrl) return []
-      const origin = siteUrl.replace(/\/+$/, '')
+      if (!origin) return []
       const meta = (property, content) => ({
         tag: 'meta',
         attrs: { property, content },
