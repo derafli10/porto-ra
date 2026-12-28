@@ -52,6 +52,7 @@
         display: none;
       }
     </style>
+    <noscript><style>#preloader, #hud { display: none; }</style></noscript>
   </head>
   <body>
     <div id="hud" class="hud">
@@ -61,7 +62,29 @@
       <p><span id="preloader-status" role="status">Loading 3D workspace</span><span id="preloader-percent"></span></p>
       <div id="preloader-bar" class="preloader__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden></div>
     </div>
-    <noscript>This portfolio needs JavaScript to run.</noscript>
+    <noscript>
+      <!-- For visitors and crawlers without JavaScript. Keep in step with src/data/portfolio-data.ts. -->
+      <main class="noscript">
+        <h1>Rafliza Ardiansa</h1>
+        <p>Software &amp; Hardware Engineer. Applied Computer Engineering student at IPB University, Vocational School.</p>
+        <p>Builds embedded systems end to end, from the circuit board to the web software around it.</p>
+        <h2>Case studies</h2>
+        <ul>
+          <li>Interactive 3D Web Portfolio: Three.js, GSAP and TypeScript.</li>
+          <li>SunSeeker Solar Tracker: a sun tracker built from comparators and a DC motor, no microcontroller.</li>
+          <li>Sekitarku: a web platform for finding local small businesses nearby, built with Next.js and PostGIS.</li>
+        </ul>
+        <h2>Skills</h2>
+        <p>STM32, ESP32, FreeRTOS, KiCad, I2C, SPI, UART, CAN bus, LTspice, TypeScript, C and C++, Python, Docker, Next.js, PostgreSQL.</p>
+        <h2>Contact</h2>
+        <ul>
+          <li><a href="mailto:raflizaardiansa10@gmail.com">Email</a></li>
+          <li><a href="https://www.linkedin.com/in/muhammad-rafliza-ardiansa-318184353">LinkedIn</a></li>
+          <li><a href="https://github.com/derafli10">GitHub</a></li>
+        </ul>
+        <p>Turn on JavaScript to see the full portfolio and the 3D workspace.</p>
+      </main>
+    </noscript>
     <div id="app"></div>
     <div id="scroll-track" class="scroll-track" aria-hidden="true" hidden></div>
     <script type="module" src="/src/main.ts"></script>

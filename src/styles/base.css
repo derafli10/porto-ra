@@ -35,6 +35,19 @@ body {
   background: var(--color-stage);
 }
 
+/* Shown only without JavaScript; see the noscript block in index.html. */
+.noscript {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 48px 24px;
+  color: var(--color-text);
+  font: 16px/1.6 var(--font-sans, system-ui, sans-serif);
+}
+
+.noscript a {
+  color: var(--color-signal);
+}
+
 /* Hidden until the 3D scene runs, so the 2D fallback has no empty scroll. */
 .scroll-track:not([hidden]) {
   height: var(--scroll-track-height);
