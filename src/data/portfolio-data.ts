@@ -206,6 +206,93 @@ const PUBLISHED_FEATURED: readonly FeaturedProject[] = [
       ],
     },
   },
+  {
+    id: 'sunseeker',
+    title: { en: 'SunSeeker Solar Tracker', id: 'Pelacak Surya SunSeeker', zh: 'SunSeeker 太阳能追踪器' },
+    tagline: {
+      en: 'A solar panel that follows the sun from east to west, with no microcontroller and no code.',
+      id: 'Panel surya yang mengikuti matahari dari timur ke barat, tanpa mikrokontroler dan tanpa kode.',
+      zh: '一块自东向西追踪太阳的太阳能板，不用单片机，也不写一行代码。',
+    },
+    year: '2026',
+    category: 'embedded-hardware',
+    stack: ['LM393', 'GL5528 LDR', 'DRV8833', 'TP4056', 'LTspice'],
+    caseStudy: {
+      problem: {
+        en: 'A fixed panel loses output as the sun moves, and most low-cost trackers need a microcontroller and firmware, which makes them harder to copy. SunSeeker does the job with analog parts only. Electronics course project at IPB, team of four, which I led.',
+        id: 'Panel yang diam kehilangan daya saat matahari bergeser, dan kebanyakan pelacak murah butuh mikrokontroler serta firmware, sehingga lebih sulit ditiru. SunSeeker mengerjakannya hanya dengan komponen analog. Proyek mata kuliah Elektronika di IPB, tim empat orang yang saya pimpin.',
+        zh: '固定的太阳能板会随太阳移动而损失发电量，而多数低成本追踪器需要单片机和固件，不易复制。SunSeeker 只用模拟元件完成追踪。这是 IPB 电子学课程项目，四人团队，由我担任组长。',
+      },
+      constraints: [
+        { en: 'No microcontroller: light sensors, comparators and diode logic only.', id: 'Tanpa mikrokontroler: hanya sensor cahaya, komparator, dan logika dioda.', zh: '不用单片机：只用光敏电阻、比较器和二极管逻辑。' },
+        { en: 'Runs on one 3.7 V Li-ion cell, charged by the panel through a TP4056 module.', id: 'Berjalan dengan satu baterai Li-ion 3,7 V yang diisi panel lewat modul TP4056.', zh: '由一节 3.7 V 锂电池供电，太阳能板通过 TP4056 模块为其充电。' },
+        { en: 'The motor moves only when needed, and ignores passing shadows and thin clouds.', id: 'Motor hanya bergerak bila perlu dan mengabaikan bayangan atau awan tipis yang lewat.', zh: '电机只在需要时转动，忽略短暂掠过的阴影和薄云。' },
+        { en: 'Cheap to build, with a casing made from reused materials.', id: 'Murah dibuat, dengan casing dari bahan bekas.', zh: '成本低，外壳使用回收材料制作。' },
+      ],
+      architecture: {
+        lanes: [
+          { en: 'Sensing', id: 'Sensor', zh: '感知' },
+          { en: 'Control', id: 'Kendali', zh: '控制' },
+          { en: 'Output', id: 'Output', zh: '输出' },
+        ],
+        nodes: [
+          { id: 'ldr', lane: 0, row: 0, title: { en: 'East/west LDRs', id: 'LDR timur/barat', zh: '东/西光敏电阻' }, detail: { en: 'RC filter, 1 s', id: 'Filter RC, 1 s', zh: 'RC 滤波 1 秒' } },
+          { id: 'dusk', lane: 0, row: 1, title: { en: 'Dusk LDR', id: 'LDR senja', zh: '黄昏光敏电阻' } },
+          { id: 'cmp', lane: 1, row: 0, title: { en: 'Comparators', id: 'Komparator', zh: '比较器' }, detail: { en: '2 × LM393', id: '2 × LM393', zh: '2 × LM393' } },
+          { id: 'night', lane: 1, row: 1, title: { en: 'Dusk detector', id: 'Detektor senja', zh: '黄昏检测' }, detail: { en: 'Ref 1.18 V', id: 'Ref 1,18 V', zh: '参考 1.18 V' } },
+          { id: 'motor', lane: 2, row: 0, title: { en: 'DC motor', id: 'Motor DC', zh: '直流电机' }, detail: { en: 'DRV8833, ±60°', id: 'DRV8833, ±60°', zh: 'DRV8833，±60°' } },
+          { id: 'led', lane: 2, row: 1, title: { en: 'LED lamp', id: 'Lampu LED', zh: 'LED 灯' } },
+        ],
+        links: [
+          { from: 'ldr', to: 'cmp', label: 'ΔV' },
+          { from: 'dusk', to: 'night' },
+          { from: 'cmp', to: 'motor', label: 'IN1/IN2' },
+          { from: 'night', to: 'motor', label: { en: 'east', id: 'timur', zh: '向东' } },
+          { from: 'night', to: 'led' },
+        ],
+      },
+      tradeoffs: [
+        {
+          choice: { en: 'Analog comparators instead of a microcontroller', id: 'Komparator analog, bukan mikrokontroler', zh: '使用模拟比较器，而非单片机' },
+          reason: {
+            en: 'Nothing to program, fewer parts and easy to copy. The cost is that thresholds live in hardware, so tuning means turning a trimpot.',
+            id: 'Tidak ada yang perlu diprogram, komponennya lebih sedikit, dan mudah ditiru. Konsekuensinya, ambang batas ada di perangkat keras, sehingga penyetelan dilakukan dengan memutar trimpot.',
+            zh: '无需编程，元件更少，易于复制。代价是阈值固化在硬件中，调整只能靠旋转微调电位器。',
+          },
+        },
+        {
+          choice: { en: 'RC filter with a time constant of about 1 second', id: 'Filter RC dengan konstanta waktu sekitar 1 detik', zh: '时间常数约 1 秒的 RC 滤波' },
+          reason: {
+            en: 'Short shadows no longer move the panel. It reacts more slowly, which is fine because the sun moves slowly.',
+            id: 'Bayangan singkat tidak lagi menggerakkan panel. Responsnya jadi lebih lambat, dan itu wajar karena matahari bergeser perlahan.',
+            zh: '短暂的阴影不再使面板转动。响应变慢，但太阳本就移动缓慢，因此可以接受。',
+          },
+        },
+        {
+          choice: { en: 'Hysteresis from 1.5 MΩ positive feedback', id: 'Histeresis dari umpan balik positif 1,5 MΩ', zh: '通过 1.5 MΩ 正反馈实现迟滞' },
+          reason: {
+            en: 'Stops the motor from jittering back and forth near the balance point, which saves the battery. The panel can sit slightly off-angle inside the dead band.',
+            id: 'Mencegah motor bergetar maju mundur di dekat titik seimbang sehingga baterai lebih hemat. Panel bisa sedikit melenceng selama masih di dalam zona mati.',
+            zh: '防止电机在平衡点附近来回抖动，节省电池电量。代价是面板在死区内可能略有偏角。',
+          },
+        },
+        {
+          choice: { en: 'One axis, east to west', id: 'Satu sumbu, timur ke barat', zh: '单轴，东西方向' },
+          reason: {
+            en: 'Near the equator the sun mostly crosses east to west, so one motor covers most of the gain at half the parts.',
+            id: 'Di dekat khatulistiwa, matahari sebagian besar bergerak dari timur ke barat, sehingga satu motor sudah mencakup sebagian besar manfaatnya dengan separuh komponen.',
+            zh: '在赤道附近，太阳主要自东向西移动，因此一台电机即可获得大部分收益，元件数量减半。',
+          },
+        },
+      ],
+      metrics: [
+        { label: { en: 'Functional tests passed', id: 'Uji fungsional yang lulus', zh: '通过的功能测试' }, value: { en: '6 of 6', id: '6 dari 6', zh: '6 项全部通过' } },
+        { label: { en: 'Motor starts at a sensor difference of', id: 'Motor mulai bergerak pada selisih sensor', zh: '电机启动时的传感器电压差' }, value: '≥ 0.06 V' },
+        { label: { en: 'Motor stops at a sensor difference of', id: 'Motor berhenti pada selisih sensor', zh: '电机停止时的传感器电压差' }, value: '≤ 0.02 V' },
+        { label: { en: 'Longest shadow ignored', id: 'Bayangan terlama yang diabaikan', zh: '可忽略的最长阴影' }, value: { en: '1.5 seconds', id: '1,5 detik', zh: '1.5 秒' } },
+      ],
+    },
+  },
 ]
 
 const PUBLISHED_ARCHIVE: readonly ArchiveProject[] = []

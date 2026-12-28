@@ -84,28 +84,6 @@ export const draftFeatured = (): readonly FeaturedProject[] => [
       ],
     }),
   },
-  {
-    id: 'sunseeker',
-    title: same('SunSeeker Dual-Axis Solar Tracker'),
-    tagline: same('A solar panel that turns on two axes to follow the sun.'),
-    year: 'Year',
-    category: 'embedded-hardware',
-    stack: ['Stack'],
-    caseStudy: draftCase({
-      lanes: [same('Sensing'), same('Control'), same('Motion')],
-      nodes: [
-        { id: 'light', lane: 0, row: 0, title: 'Light sensors' },
-        { id: 'control', lane: 1, row: 0, title: 'Controller' },
-        { id: 'pan', lane: 2, row: 0, title: 'Pan axis' },
-        { id: 'tilt', lane: 2, row: 1, title: 'Tilt axis' },
-      ],
-      links: [
-        { from: 'light', to: 'control' },
-        { from: 'control', to: 'pan' },
-        { from: 'control', to: 'tilt' },
-      ],
-    }),
-  },
 ]
 
 const archive = (
