@@ -55,9 +55,13 @@ export function createProfileNav(
     controls.append(cv)
   }
   controls.append(toggle, menu)
-  const brand = element('div', 'nav__brand')
-  brand.role = 'img'
-  brand.ariaLabel = HERO.name
+  const brand = element('a', 'nav__brand')
+  brand.href = '#profile'
+  labelAttribute(brand, 'aria-label', 'nav.top')
+  brand.addEventListener('click', (event) => {
+    event.preventDefault()
+    goToTop(header)
+  })
   header.append(brand, controls)
   return header
 }
@@ -70,4 +74,13 @@ export function goTo(section: HTMLElement): void {
   if (!heading) return
   heading.tabIndex = -1
   heading.focus({ preventScroll: true })
+}
+
+/** Back to the top of the profile, with focus on the name, as the brand promises. */
+function goToTop(header: HTMLElement): void {
+  const page = header.parentElement
+  if (!page) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  page.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+  page.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
 }
