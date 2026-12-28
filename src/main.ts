@@ -26,6 +26,9 @@ import { SkipButton } from './ui/SkipButton'
 const loadSceneModules = () =>
   Promise.all([import('./scene/SceneManager'), import('./core/ScrollController')])
 
+/** A shared link ending in this, from a CV or LinkedIn, opens the profile without the 3D scene. */
+const PROFILE_LINK = '#profile'
+
 /** On a slow connection the greybox shows after this, and models join as they arrive. */
 const REVEAL_AFTER_MS = 6000
 
@@ -129,6 +132,10 @@ function bootstrap(): () => void {
   }
 
   bus.on('portfolio:return-to-scene', () => {
+    // A reload after this should land in the scene, not back in the profile.
+    if (window.location.hash === PROFILE_LINK) {
+      history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
     if (!sceneStarted) void startScene()
   })
 
@@ -138,7 +145,7 @@ function bootstrap(): () => void {
     const device = checkDevice()
     context = device.context
     if (device.flatReason === 'no-webgl2') bus.emit('scene:unavailable', { reason: device.flatReason })
-    else if (device.flatReason) bus.emit('portfolio:skip-to-elegant')
+    else if (device.flatReason || window.location.hash === PROFILE_LINK) bus.emit('portfolio:skip-to-elegant')
     else void startScene()
   })
 
