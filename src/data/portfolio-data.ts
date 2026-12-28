@@ -141,6 +141,7 @@ const PUBLISHED_FEATURED: readonly FeaturedProject[] = [
     year: '2026',
     category: 'software-fullstack',
     stack: ['TypeScript', 'Three.js', 'GSAP', 'Lenis', 'Vite'],
+    repoUrl: 'https://github.com/derafli10/porto-ra',
     caseStudy: {
       problem: {
         en: 'A portfolio for hardware and software work should show both. A heavy 3D page can do that, but it also turns away visitors who only have a minute.',
@@ -209,12 +210,30 @@ const PUBLISHED_FEATURED: readonly FeaturedProject[] = [
 
 const PUBLISHED_ARCHIVE: readonly ArchiveProject[] = []
 
-const PUBLISHED_ACHIEVEMENTS: readonly AchievementItem[] = []
+const PUBLISHED_ACHIEVEMENTS: readonly AchievementItem[] = [
+  {
+    id: 'lks-web-technologies-2025',
+    year: '2025',
+    category: 'competition',
+    title: {
+      en: 'LKS Student Skills Competition, Web Technologies',
+      id: 'Lomba Kompetensi Siswa (LKS) Web Technologies',
+      zh: '学生技能竞赛（LKS）网页技术',
+    },
+    issuer: {
+      en: 'West Java Education Office, Bekasi Regency level',
+      id: 'Disdik Jawa Barat, tingkat Kabupaten Bekasi',
+      zh: '西爪哇教育厅，勿加泗县级',
+    },
+    highlight: { en: '1st place', id: 'Juara 1', zh: '第一名' },
+  },
+]
 
 export const EDUCATION: Education = {
   institution: { en: 'IPB University, Vocational School', id: 'IPB University, Sekolah Vokasi', zh: '茂物农业大学 职业学院' },
   program: { en: 'Applied Computer Engineering', id: 'Applied Computer Engineering', zh: '应用计算机工程' },
   degree: { en: "Applied bachelor's degree (Sarjana Terapan)", id: 'Sarjana Terapan', zh: '应用型本科（Sarjana Terapan）' },
+  years: { en: '2026 to present', id: '2026 sampai sekarang', zh: '2026 年至今' },
   // Add the years, focus and lab work here.
   notes: [],
 }

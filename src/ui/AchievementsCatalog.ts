@@ -53,7 +53,7 @@ function createEducation(): HTMLElement {
     content('p', 'education__degree', degree),
   )
   block.append(main)
-  if (years) block.append(element('p', 'education__years', years))
+  if (years) block.append(content('p', 'education__years', years))
   if (notes.length > 0) {
     const list = element('ul', 'education__notes')
     for (const note of notes) list.append(content('li', '', note))

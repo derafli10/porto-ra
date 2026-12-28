@@ -79,7 +79,7 @@ export interface Education {
   institution: LocalizedText
   program: LocalizedText
   degree: LocalizedText
-  years?: string
+  years?: LocalizedText
   notes: readonly LocalizedText[]
 }
 
