@@ -130,6 +130,7 @@ const FEATURED_ORDER: readonly FeaturedId[] = [
   'stm32-monitor',
   'homelab',
   'sunseeker',
+  'sekitarku',
   'portfolio-3d',
 ]
 
@@ -290,6 +291,93 @@ const PUBLISHED_FEATURED: readonly FeaturedProject[] = [
         { label: { en: 'Motor starts at a sensor difference of', id: 'Motor mulai bergerak pada selisih sensor', zh: '电机启动时的传感器电压差' }, value: '≥ 0.06 V' },
         { label: { en: 'Motor stops at a sensor difference of', id: 'Motor berhenti pada selisih sensor', zh: '电机停止时的传感器电压差' }, value: '≤ 0.02 V' },
         { label: { en: 'Longest shadow ignored', id: 'Bayangan terlama yang diabaikan', zh: '可忽略的最长阴影' }, value: { en: '1.5 seconds', id: '1,5 detik', zh: '1.5 秒' } },
+      ],
+    },
+  },
+  {
+    id: 'sekitarku',
+    title: same('Sekitarku'),
+    tagline: {
+      en: 'A web platform that helps people find small local businesses near them.',
+      id: 'Platform web yang membantu orang menemukan UMKM di sekitar mereka.',
+      zh: '一个帮助人们找到附近本地小商家的网络平台。',
+    },
+    year: '2026',
+    category: 'software-fullstack',
+    stack: ['Next.js', 'TypeScript', 'PostgreSQL', 'PostGIS', 'Prisma', 'Nginx', 'Docker'],
+    caseStudy: {
+      problem: {
+        en: 'Fewer than 1 in 5 Indonesian small businesses has a proper online presence (Ministry of Cooperatives and SMEs, 2025), and marketplaces sort by price and sales, not by distance. Sekitarku lets shoppers find shops close by and gives owners a dashboard to run their storefront. Vocational high school final project in a team of six, where I was the only engineer: I planned, designed and built the whole platform, while the other five handled finance, QA, marketing and more.',
+        id: 'Kurang dari 1 dari 5 UMKM Indonesia yang punya kehadiran digital memadai (Kementerian Koperasi dan UKM, 2025), dan marketplace mengurutkan berdasarkan harga dan penjualan, bukan jarak. Sekitarku membantu konsumen menemukan toko terdekat dan memberi pemilik usaha dasbor untuk mengelola etalasenya. Proyek tugas akhir SMK dalam tim enam orang, dengan saya sebagai satu-satunya engineer: saya merencanakan, merancang, dan membangun seluruh platform, sementara lima anggota lain menangani keuangan, QA, pemasaran, dan lainnya.',
+        zh: '印尼不到五分之一的中小微企业拥有完善的线上形象（印尼合作社与中小企业部，2025），而电商平台按价格和销量排序，而非距离。Sekitarku 让消费者找到附近的店铺，并为店主提供管理店面的后台。这是职业高中的毕业项目，团队共六人，我是唯一的工程师：整个平台由我规划、设计并开发，其余五人负责财务、测试、市场等工作。',
+      },
+      constraints: [
+        { en: 'Three roles in one account system: shopper, shop owner and admin.', id: 'Tiga peran dalam satu sistem akun: konsumen, pemilik toko, dan admin.', zh: '一个账户体系中包含三种角色：消费者、店主和管理员。' },
+        { en: 'Search by radius, with shops sorted by real distance.', id: 'Pencarian berdasarkan radius, dengan toko diurutkan menurut jarak sebenarnya.', zh: '按半径搜索，并按实际距离对店铺排序。' },
+        { en: 'One small server for the app and the database, on a student budget.', id: 'Satu server kecil untuk aplikasi dan database, dengan anggaran pelajar.', zh: '应用和数据库共用一台小型服务器，预算有限。' },
+        { en: 'From roadmap to production release in about three months.', id: 'Dari roadmap hingga rilis produksi dalam sekitar tiga bulan.', zh: '从路线图到正式上线约三个月。' },
+      ],
+      architecture: {
+        lanes: [
+          { en: 'Client', id: 'Klien', zh: '客户端' },
+          { en: 'Server', id: 'Server', zh: '服务器' },
+          { en: 'Data', id: 'Data', zh: '数据' },
+        ],
+        nodes: [
+          { id: 'browser', lane: 0, row: 0, title: { en: 'Browser', id: 'Browser', zh: '浏览器' }, detail: 'Geolocation API' },
+          { id: 'map', lane: 0, row: 1, title: { en: 'Leaflet map', id: 'Peta Leaflet', zh: 'Leaflet 地图' } },
+          { id: 'app', lane: 1, row: 0, title: { en: 'Next.js app', id: 'Aplikasi Next.js', zh: 'Next.js 应用' }, detail: 'Nginx, PM2' },
+          { id: 'auth', lane: 1, row: 1, title: { en: 'Auth', id: 'Autentikasi', zh: '身份验证' }, detail: 'JWT, Argon2id' },
+          { id: 'db', lane: 2, row: 0, title: 'PostgreSQL', detail: 'PostGIS, Docker' },
+          { id: 'files', lane: 2, row: 1, title: 'Uploadthing', detail: { en: 'Images', id: 'Gambar', zh: '图片' } },
+        ],
+        links: [
+          { from: 'browser', to: 'app', label: 'HTTPS' },
+          { from: 'map', to: 'app', label: 'lat/lng' },
+          { from: 'app', to: 'db', label: 'Prisma' },
+          { from: 'auth', to: 'db', label: { en: 'tokens', id: 'token', zh: '令牌' } },
+          { from: 'app', to: 'files', label: { en: 'upload', id: 'unggah', zh: '上传' } },
+        ],
+      },
+      tradeoffs: [
+        {
+          choice: { en: 'Distance computed by PostGIS, not in application code', id: 'Jarak dihitung oleh PostGIS, bukan di kode aplikasi', zh: '由 PostGIS 计算距离，而非应用代码' },
+          reason: {
+            en: 'The database filters by radius and sorts by distance in one query, with a spatial index. The cost is a database with the extension, which ruled out the simplest hosted options.',
+            id: 'Database menyaring berdasarkan radius dan mengurutkan berdasarkan jarak dalam satu query, dengan indeks spasial. Konsekuensinya, butuh database dengan ekstensi itu, sehingga pilihan hosting paling sederhana tidak bisa dipakai.',
+            zh: '数据库在一次查询中借助空间索引完成半径筛选和距离排序。代价是需要支持该扩展的数据库，因而无法使用最简单的托管方案。',
+          },
+        },
+        {
+          choice: { en: 'A self-managed server instead of a managed platform', id: 'Server dikelola sendiri, bukan platform terkelola', zh: '自行管理服务器，而非托管平台' },
+          reason: {
+            en: 'Full control over PostGIS, Nginx rate limits and TLS at a low monthly cost. Security updates and monitoring became the team’s job.',
+            id: 'Kendali penuh atas PostGIS, batas laju Nginx, dan TLS dengan biaya bulanan rendah. Pembaruan keamanan dan pemantauan menjadi tanggung jawab tim.',
+            zh: '以较低的月费完全掌控 PostGIS、Nginx 限流和 TLS。代价是安全更新和监控需要团队自己负责。',
+          },
+        },
+        {
+          choice: { en: 'Reviews wait for admin approval', id: 'Ulasan menunggu persetujuan admin', zh: '评价需经管理员审核' },
+          reason: {
+            en: 'Keeps fake and abusive reviews off shop pages. Reviews no longer appear at once, so testing showed a clear confirmation was needed.',
+            id: 'Mencegah ulasan palsu dan kasar tampil di halaman toko. Ulasan jadi tidak langsung muncul, sehingga pengujian menunjukkan perlunya konfirmasi yang jelas.',
+            zh: '防止虚假和恶意评价出现在店铺页面。评价不再即时显示，因此测试表明需要明确的提交确认。',
+          },
+        },
+        {
+          choice: { en: 'Short-lived tokens with refresh-token rotation', id: 'Token berumur pendek dengan rotasi refresh token', zh: '短期令牌配合刷新令牌轮换' },
+          reason: {
+            en: 'A stolen refresh token is caught when it is reused, and tokens are stored only as hashes. It costs more authentication code than a single long session.',
+            id: 'Refresh token yang dicuri ketahuan saat dipakai ulang, dan token hanya disimpan sebagai hash. Konsekuensinya, kode autentikasi lebih banyak dibanding satu sesi panjang.',
+            zh: '被盗的刷新令牌在重复使用时会被识别，且令牌只以哈希形式存储。代价是认证代码比单一长会话更多。',
+          },
+        },
+      ],
+      metrics: [
+        { label: { en: 'Acceptance scenarios passed, by 3 testers outside the team', id: 'Skenario UAT yang lulus, oleh 3 penguji di luar tim', zh: '由 3 名团队外测试者执行的验收场景通过数' }, value: { en: '14 of 14', id: '14 dari 14', zh: '14 项全部通过' } },
+        { label: { en: 'Minor bugs found in testing and fixed', id: 'Bug minor yang ditemukan saat uji dan diperbaiki', zh: '测试中发现并修复的小问题' }, value: '2' },
+        { label: { en: 'Data models, with a spatial index for location', id: 'Model data, dengan indeks spasial untuk lokasi', zh: '数据模型数量（含位置空间索引）' }, value: '20+' },
+        { label: { en: 'Average booklet survey score (scale 1 to 4)', id: 'Rata-rata survei booklet (skala 1 sampai 4)', zh: '宣传册调查平均分（1 至 4 分）' }, value: { en: '3.85', id: '3,85', zh: '3.85' } },
       ],
     },
   },

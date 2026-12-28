@@ -4,7 +4,7 @@ import type { LocalizedText, TermText } from './localized'
 /** PRD 04's categories. Labels are in CATEGORY_LABELS. */
 export type ProjectCategory = 'embedded-hardware' | 'software-fullstack' | 'iot-homelab'
 
-export type FeaturedId = 'stm32-monitor' | 'homelab' | 'sunseeker' | 'portfolio-3d'
+export type FeaturedId = 'stm32-monitor' | 'homelab' | 'sunseeker' | 'sekitarku' | 'portfolio-3d'
 
 export interface DiagramNode {
   id: string
