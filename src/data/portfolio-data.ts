@@ -42,7 +42,7 @@ export const HERO: Hero = {
       zh: 'Rafliza Ardiansa 身穿深色西装、系领带，站在窗边',
     },
   },
-  // Add cvUrl: '/cv/Rafliza_Ardiansa_CV.pdf' once that file exists.
+  cvUrl: '/cv/Rafliza_Ardiansa_CV.pdf',
   copy: {
     evil: {
       intro: {
@@ -84,6 +84,17 @@ export const SKILL_GROUPS: readonly SkillGroup[] = [
   {
     title: { en: 'Software & Systems', id: 'Software & Sistem', zh: '软件与系统' },
     items: ['TypeScript', { en: 'C and C++', id: 'C dan C++', zh: 'C 与 C++' }, 'Python', { en: 'Embedded Linux', id: 'Embedded Linux', zh: '嵌入式 Linux' }, 'Docker', { en: 'REST and MQTT', id: 'REST dan MQTT', zh: 'REST 与 MQTT' }, 'Three.js'],
+  },
+  {
+    title: { en: 'Web Development', id: 'Pengembangan Web', zh: 'Web 开发' },
+    items: ['Next.js', 'PostgreSQL', 'Tailwind CSS', { en: 'Git and CI/CD', id: 'Git dan CI/CD', zh: 'Git 与 CI/CD' }],
+  },
+  {
+    title: { en: 'Networking & Security', id: 'Jaringan & Keamanan', zh: '网络与安全' },
+    items: [
+      { en: 'Computer networking', id: 'Jaringan komputer', zh: '计算机网络' },
+      { en: 'System security', id: 'Keamanan sistem', zh: '系统安全' },
+    ],
   },
   {
     title: { en: 'Lab & Instrumentation', id: 'Lab & Instrumentasi', zh: '实验室与仪器' },
