@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found, Rafliza Ardiansa</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      /* Served as is by Vercel, outside the build, so the tokens are copied from src/styles/base.css. */
+      :root {
+        color-scheme: dark;
+        --color-stage: #0e0f11;
+        --color-line: #343a40;
+        --color-text: #dadcd9;
+        --color-text-muted: #9aa19d;
+        --color-signal: #d6973a;
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 400;
+        font-display: swap;
+        src: url('/fonts/jetbrains-mono-latin-400.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        font-display: swap;
+        src: url('/fonts/inter-latin-400.woff2') format('woff2');
+      }
+      body {
+        display: grid;
+        min-height: 100dvh;
+        margin: 0;
+        place-items: center;
+        background: var(--color-stage);
+        color: var(--color-text);
+        font: 16px/1.6 'Inter', system-ui, sans-serif;
+      }
+      main {
+        width: min(32rem, 100vw - 48px);
+      }
+      .code {
+        margin: 0;
+        color: var(--color-signal);
+        font: 15px/1.5 'JetBrains Mono', Consolas, Menlo, monospace;
+      }
+      h1 {
+        margin: 8px 0 16px;
+        font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem);
+        font-weight: 400;
+        line-height: 1.2;
+      }
+      p {
+        margin: 0 0 32px;
+        color: var(--color-text-muted);
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--color-line);
+        border-radius: 4px;
+        color: var(--color-text);
+        text-decoration: none;
+      }
+      a:first-child {
+        border-color: var(--color-signal);
+      }
+      a:hover {
+        border-color: var(--color-text);
+      }
+      a:focus-visible {
+        outline: 2px solid var(--color-signal);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="code">ERROR 404 // PAGE_NOT_FOUND</p>
+      <h1>This page does not exist.</h1>
+      <p>The address may be mistyped, or the page has moved. Everything lives on one page.</p>
+      <nav aria-label="Where to go">
+        <a href="/#profile">Go to the profile</a>
+        <a href="/">Open the 3D workspace</a>
+      </nav>
+    </main>
+  </body>
+</html>
