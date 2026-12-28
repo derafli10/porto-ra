@@ -64,6 +64,7 @@ function person(origin) {
     sameAs: [
       'https://github.com/derafli10',
       'https://www.linkedin.com/in/muhammad-rafliza-ardiansa-318184353',
+      'https://www.instagram.com/raph.cpp/',
     ],
   }
 }
