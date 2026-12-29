@@ -14,6 +14,7 @@ import type {
   ProjectCategory,
   SkillGroup,
 } from './portfolio-types'
+import { SOFTWARE_CASES } from './portfolio-software'
 
 /**
  * The single source for the profile: hero, skills, projects and achievements. Everything in this file is
@@ -134,10 +135,14 @@ const FEATURED_ORDER: readonly FeaturedId[] = [
   'homelab',
   'sunseeker',
   'sekitarku',
+  'hexis',
+  'stoa-academy',
+  'studenthub',
   'portfolio-3d',
 ]
 
 const PUBLISHED_FEATURED: readonly FeaturedProject[] = [
+  ...SOFTWARE_CASES,
   {
     id: 'portfolio-3d',
     title: { en: 'Interactive 3D Web Portfolio', id: 'Portofolio Web 3D Interaktif', zh: '交互式 3D 网页作品集' },
