@@ -11,7 +11,8 @@ import { readGlb } from './glb.mjs'
 const MODELS = {
   stm32: { file: 'stm32-monitor', names: ['STM32_MONITOR', 'HEALTH_OLED_SCREEN'] },
   rack: { file: 'server-rack', names: ['SERVER_RACK', 'SERVER_LED_01'] },
-  desk: { file: 'desk-scene', names: ['ROOM', 'ZONE_NORTH', 'MONITOR_SCREEN', 'ZONE_SOUTH', 'BACK_WALL_WINDOW'] },
+  // Also makes what metal reflects, a small picture of the whole room.
+  desk: { file: 'desk-scene', environment: true, names: ['ROOM', 'ZONE_NORTH', 'MONITOR_SCREEN', 'ZONE_SOUTH', 'BACK_WALL_WINDOW'] },
   dressing: { file: 'room-dressing', names: ['ROOM_DRESSING', 'BENCH_TOOLS', 'COMPUTER_SET'] },
 }
 const USUAL_PLACES = [
@@ -24,6 +25,7 @@ const scene = resolve(import.meta.dirname, '../blender/workspace_wip.blend')
 const args = process.argv.slice(2)
 const out = args.find((arg) => arg.startsWith('--out='))?.slice('--out='.length)
 const target = out ? resolve(out) : resolve(import.meta.dirname, '../public/models')
+const environmentTarget = out ? target : resolve(import.meta.dirname, '../public/env')
 const draft = args.includes('--draft')
 const wanted = args.filter((arg) => !arg.startsWith('--'))
 const unknown = wanted.filter((name) => !(name in MODELS))
@@ -61,12 +63,13 @@ function run(settings) {
 
 /** Returns the finished file, or null when something was wrong with it. */
 async function build(name) {
-  const { file, names: wantedNames } = MODELS[name]
+  const { file, names: wantedNames, environment } = MODELS[name]
   const out = join(work, `${file}.glb`)
   const started = performance.now()
-  const { code, output } = await run({ model: name, out, draft })
+  const reflections = join(work, 'workspace.hdr')
+  const { code, output } = await run({ model: name, out, draft, ...(environment && { environment: reflections }) })
   for (const line of output.split('\n')) if (line.startsWith('[models]')) console.log(line.trim())
-  if (code !== 0 || !existsSync(out)) {
+  if (code !== 0 || !existsSync(out) || (environment && !existsSync(reflections))) {
     console.error(`${name} failed.\n${output.trim().split('\n').slice(-25).join('\n')}`)
     return null
   }
@@ -82,12 +85,14 @@ async function build(name) {
   const kb = (statSync(out).size / 1024).toFixed(0)
   const seconds = ((performance.now() - started) / 1000).toFixed(0)
   console.log(`${file}.glb: ${kb} KB, ${primitives.length} draw calls, ${triangles} triangles, ${seconds} s`)
-  return { from: out, to: join(target, `${file}.glb`) }
+  const files = [{ from: out, to: join(target, `${file}.glb`) }]
+  if (environment) files.push({ from: reflections, to: join(environmentTarget, 'workspace.hdr') })
+  return files
 }
 
 try {
   const built = await Promise.all(names.map(build))
-  if (built.every(Boolean)) for (const { from, to } of built) copyFileSync(from, to)
+  if (built.every(Boolean)) for (const { from, to } of built.flat()) copyFileSync(from, to)
   else {
     console.error(`Nothing in ${target} was changed.`)
     process.exitCode = 1

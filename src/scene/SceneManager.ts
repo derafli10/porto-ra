@@ -197,6 +197,7 @@ export class SceneManager {
             received += piece
             count(piece)
           })
+          this.lights.baked.apply(model)
           // On screen already, so its shaders have to be ready before it appears.
           if (this.started) await this.prepare(model)
           if (this.disposed) disposeObject(model)

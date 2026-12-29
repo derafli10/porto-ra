@@ -31,6 +31,13 @@ npm run models -- stm32           # one of stm32, rack, desk, dressing
 npm run models -- --draft --out=folder   # quick grainy shadows, away from the site's files
 ```
 
+Each group of parts carries two images: its colours, and the light Blender worked out for it.
+The light image keeps the lamp, the room and the monitor in separate channels, so the site can
+still turn the room red. `src/scene/lighting.ts` sets the three colours,
+`scripts/blender/lighting.py` places the lights. Something moved in Blender changes the light
+around it, so bake all four again. The `desk` model also writes `public/env/workspace.hdr`, the
+picture of the room that metal reflects.
+
 The `.blend` file is only read, so changes made in Blender are exported too. Set `BLENDER` to
 the program's full path if it is not found. Image sizes, brightness and triangle limits are at
 the top of `scripts/blender_export_site.py`.
@@ -49,8 +56,7 @@ blender --background blender/workspace_wip.blend --python scripts/blender_audit_
 ```
 
 The first Blender step starts from nothing and overwrites `blender/workspace_wip.blend`, so
-save hand edits under another name. It also writes `public/env/workspace.hdr`, which metal
-reflects.
+save hand edits under another name.
 
 The second adds the door, wall panel, shelves, cables, bench tools and the computer. It replaces only what
 it made itself, so it can run again after hand edits. It refuses to save if something new
@@ -75,8 +81,10 @@ To model or export by hand:
    | `SERVER_RACK`, `STM32_MONITOR` | Centre within 10 cm |
    | `SERVER_LED_01`, `_02`, ... | At least one, with a standard material |
 
-4. Bake contact shadows into the base colour, not the light itself: the room keeps its own
-   lights, and the red alert has to tint everything. Lights and cameras are ignored.
+4. Leave light out of the base colour, because the red alert has to tint everything. A model
+   without a light image is lit by the site's own lights. To bring one, put it in the emission
+   slot, name it `light_...` and store it as `scripts/blender_export_site.py` does. Lights and
+   cameras are ignored.
 5. Export as glTF Binary from Blender with Meshopt compression on, extension
    `EXT_meshopt_compression`, and images as WebP. Then run the audit.
 

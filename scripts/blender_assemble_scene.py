@@ -26,6 +26,7 @@ from mathutils.bvhtree import BVHTree
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.append(str(ROOT / "scripts" / "blender"))
 import kit  # noqa: E402
+import lighting  # noqa: E402
 import rack_units  # noqa: E402
 from kit import Part, get_material, linear, move, principled, turn  # noqa: E402
 from props import bench, bench_tools, chair, keyboard, mug  # noqa: E402
@@ -35,7 +36,6 @@ RAW = BLENDER / "raw_assets"
 CACHE = BLENDER / "polyhaven_cache"
 OUTPUT = BLENDER / "workspace_wip.blend"
 PREVIEWS = BLENDER / "previews"
-SITE_ENVIRONMENT = ROOT / "public" / "env" / "workspace.hdr"
 # Pixels along a side of the sharpest and the blurriest level. three.js expects 8 for the last.
 ENVIRONMENT_SIZE, ENVIRONMENT_SMALLEST = 32, 8
 
@@ -1089,19 +1089,16 @@ def set_world():
     background.inputs["Strength"].default_value = 0.35
 
 
-def write_site_environment():
+def write_site_environment(panorama, path):
     """
-    What metal reflects on the site: a small cube of the HDRI, blurred once per level of
+    What metal reflects on the site: a small cube of the room, blurred once per level of
     roughness. three.js can do this in the browser, but there it freezes the page.
 
     The image holds six sides next to each other, and each level below the last at half the
     size. src/scene/AssetLoader.ts reads it back. The maths follows three.js PMREMGenerator.
     """
-    source = load_image(next((CACHE / "monochrome_studio_02").glob("*.hdr")), False)
-    width, height = source.size
-    pixels = np.empty(width * height * 4, dtype=np.float32)
-    source.pixels.foreach_get(pixels)
-    light = pixels.reshape(height // 4, 4, width // 4, 4, 4).mean(axis=(1, 3))[..., :3]
+    height, width = panorama.shape[:2]
+    light = panorama.reshape(height // 2, 2, width // 2, 2, 3).mean(axis=(1, 3))
     rows, columns = light.shape[:2]
 
     # Direction and solid angle of every pixel, on the site's axes, bottom row first.
@@ -1140,8 +1137,7 @@ def write_site_environment():
     image = bpy.data.images.new("environment", picture.shape[1], picture.shape[0], float_buffer=True, is_data=True)
     image.pixels.foreach_set(picture[::-1].ravel())
     image.file_format = "HDR"
-    image.filepath_raw = str(SITE_ENVIRONMENT)
-    SITE_ENVIRONMENT.parent.mkdir(parents=True, exist_ok=True)
+    image.filepath_raw = str(path)
     image.save()
     bpy.data.images.remove(image)
 
@@ -1164,21 +1160,6 @@ def render_previews(shots=SHOTS):
     scene = bpy.context.scene
     PREVIEWS.mkdir(exist_ok=True)
 
-    def light(name, kind, spot, energy, colour, size):
-        data = bpy.data.lights.new(name, kind)
-        data.energy, data.color = energy, colour
-        if kind == "AREA":
-            data.size = size
-        else:
-            data.shadow_soft_size = size
-        obj = bpy.data.objects.new(name, data)
-        obj.location = spot
-        scene.collection.objects.link(obj)
-
-    # The room is closed, so the HDRI cannot reach in. These stand in for the site's lights.
-    light("lamp", "POINT", (-0.5, 1.47, 1.37), 9, (1, 0.79, 0.56), 0.04)
-    for spot in ((0, 0.1, 2.5), (0.6, 0.6, 2.5), (-0.7, -0.4, 2.5)):
-        light("fill", "AREA", spot, 18, (0.9, 0.93, 1), 1.2)
     scene.render.engine = "BLENDER_EEVEE"
     if hasattr(scene.eevee, "use_raytracing"):
         scene.eevee.use_raytracing = True
@@ -1192,13 +1173,15 @@ def render_previews(shots=SHOTS):
     camera = bpy.data.objects.new("preview", data)
     scene.collection.objects.link(camera)
     scene.camera = camera
-    for name, (spot, target, fov) in shots.items():
-        camera.location = spot
-        camera.rotation_euler = (Vector(target) - Vector(spot)).to_track_quat("-Z", "Y").to_euler()
-        data.angle = math.radians(fov)
-        scene.render.filepath = str(PREVIEWS / f"{name}.png")
-        bpy.ops.render.render(write_still=True)
-        print(f"[assemble] Rendered {name}.png")
+    lights = lighting.add_lights()
+    with lighting.only(lights, lighting.SOURCES, lighting.COLOURS):
+        for name, (spot, target, fov) in shots.items():
+            camera.location = spot
+            camera.rotation_euler = (Vector(target) - Vector(spot)).to_track_quat("-Z", "Y").to_euler()
+            data.angle = math.radians(fov)
+            scene.render.filepath = str(PREVIEWS / f"{name}.png")
+            bpy.ops.render.render(write_still=True)
+            print(f"[assemble] Rendered {name}.png")
 
 
 def main():
@@ -1226,7 +1209,6 @@ def main():
     build_stm32(scene)
     organise(scene)
     set_world()
-    write_site_environment()
     bpy.ops.outliner.orphans_purge(do_recursive=True)
 
     problems = check_scene(scene)

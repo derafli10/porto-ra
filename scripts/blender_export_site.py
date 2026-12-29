@@ -3,13 +3,16 @@
 Run through `npm run models`, which starts Blender 5.3 once per model and passes the
 settings as JSON. The .blend file is only read, so hand edits in it are exported too.
 
-Colour and contact shadows are baked into one image per group of parts. The light itself
-is not: the room keeps the site's three lights, so the S4 alert can still turn it red.
-Metal uses the same images with a reflective material.
+Each group of parts gets two images on the same UV map: its colours, and how much light
+falls on it. The light image has one channel per source, see scripts/blender/lighting.py, so
+the site can still turn the room red. It travels in the material's emission slot, and
+src/scene/bakedLight.ts takes it out. Metal uses the same images with a reflective material.
 """
 
 import math
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 import bmesh
@@ -18,25 +21,27 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.append(str(Path(__file__).resolve().parent / "blender"))
+sys.path.append(str(Path(__file__).resolve().parent))
+import lighting  # noqa: E402
+from blender_assemble_scene import write_site_environment  # noqa: E402
 from kit import CONFIG, export, get_material, principled, select  # noqa: E402
 
-SAMPLES = 8 if CONFIG.get("draft") else 128
+SAMPLES = 96 if CONFIG.get("draft") else 2048
 STATIC, DYNAMIC, SCREENS = "STATIC_BAKED", "DYNAMIC_PBR", "SCREENS"
 TOOLS = ("BREADBOARD", "DEV_BOARD", "MULTIMETER", "SOLDER_SPOOL")
 
-# file: images to bake, each with its size in pixels, how far shadows reach in metres, the
-# darkest a shadow gets, how much brighter than in Blender the colours are, the roughness of
-# its matte parts, and the parts it covers. A part is an object in the .blend with everything
-# parented to it. The brightness makes up for the site's dimmer lights.
+# file: images to bake, each with its size in pixels, the size of its light image, the
+# roughness of its matte parts, how much brighter than in Blender its colours are, and the
+# parts it covers. A part is an object in the .blend with everything parented to it.
 MODELS = {
     "desk": (
-        ("lightmap_room", 1024, 0.45, 0.4, 1.2, 0.92, ("ROOM",)),
-        ("lightmap_desk", 2048, 0.14, 0.35, 1.0, 0.62, ("ZONE_NORTH", "ZONE_SOUTH", "HARDWARE_BENCH", "INSTRUMENT_SHELF", *TOOLS)),
+        ("colour_room", 1024, 1024, 0.92, 1.3, ("ROOM",)),
+        ("lightmap_desk", 2048, 1024, 0.62, 0.95, ("ZONE_NORTH", "ZONE_SOUTH", "HARDWARE_BENCH", "INSTRUMENT_SHELF", *TOOLS)),
     ),
-    "rack": (("rack", 1024, 0.16, 0.45, 1.25, 0.6, ("SERVER_RACK",)),),
-    "stm32": (("stm32", 1024, 0.04, 0.4, 1.5, 0.5, ("STM32_MONITOR",)),),
+    "rack": (("rack", 1024, 1024, 0.6, 1.4, ("SERVER_RACK",)),),
+    "stm32": (("stm32", 1024, 1024, 0.5, 1.0, ("STM32_MONITOR",)),),
     # What blender_set_dressing.py fixed to the room. Its parts are found by their tag.
-    "dressing": (("lightmap_dressing", 2048, 0.2, 0.35, 1.2, 0.7, None),),
+    "dressing": (("lightmap_dressing", 2048, 1024, 0.7, 1.25, None),),
 }
 TAG = "set_dressing"
 # Dressing becomes one object per cluster, because nothing on the site looks for its parts by
@@ -51,10 +56,10 @@ LIMITS = {"MONITOR": 9_000, "MOUSE": 4_000, "DESK_LAMP": 2_400, "DESK_LAMP_ARM":
 # Share of the image, for the same area. The camera sits closest to the desk top. A second
 # number is for the sides of a part, after its visible face is split off.
 FACES = {"MAIN_DESK": Vector((0, 0, 1)), "HARDWARE_BENCH": Vector((0, 0, 1)), "SERVER_RACK": Vector((1, 0, 0)),
-         "SLAT_PANEL": Vector((0, -1, 0))}
+         "SLAT_PANEL": Vector((0, -1, 0)), "INSTRUMENT_SHELF": Vector((-1, 0, 0))}
 DENSITY = {
     "MAIN_DESK": (2.0, 1.5), "HARDWARE_BENCH": (0.9, 0.4), "SERVER_RACK": (1.0, 0.2), "MAIN_DESK_METAL": 0.4,
-    "HARDWARE_BENCH_METAL": 0.35, "INSTRUMENT_SHELF": 1.1, "KEYBOARD": 2.2, "MUG": 2.0, "MOUSE": 2.0,
+    "HARDWARE_BENCH_METAL": 0.35, "INSTRUMENT_SHELF": (2.6, 1.1), "KEYBOARD": 2.2, "MUG": 2.0, "MOUSE": 2.0,
     "DESK_MAT": 1.7, "MONITOR": 0.8, "DESK_LAMP": 0.9, "DESK_LAMP_ARM": 0.6, "CHAIR": 0.5, "CHAIR_METAL": 0.4,
     "ROOM_WALL_NORTH": 1.3, "ROOM_CEILING": 0.45, "ROOM_FLOOR": 0.7,
     "WINDOW_FRAME": 0.4, "TROPHY_SHELF": 0.7,
@@ -250,10 +255,12 @@ def lay_out(pieces, size):
             obj.data.materials[index] = material
 
 
-def bake(pieces, name, size, distance, floor, gain):
-    """Colour times contact shadow. Everything else in the room still casts its shadow."""
+def bake(pieces, name, size, light_size, gain):
+    """The colours, and the light that reaches them with the rest of the room in place."""
     objects = [obj for obj, _ in pieces]
     lay_out(pieces, size)
+    # Bare walls compress to almost nothing, and show every flaw.
+    wide = name.endswith("room")
     materials = {slot.material for obj in objects for slot in obj.material_slots}
     looks = {}
     for material in materials:
@@ -286,53 +293,91 @@ def bake(pieces, name, size, distance, floor, gain):
 
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.world.light_settings.distance = distance
+    device = lighting.use_graphics_card()
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = scene.cycles.diffuse_bounces = 6
+    # Light that metal throws onto the walls would only show as bright specks.
+    scene.cycles.caustics_reflective = scene.cycles.caustics_refractive = False
+    scene.cycles.sample_clamp_indirect = 1.5
 
-    def pass_of(kind, samples, side, **options):
+    def pass_of(samples, side, margin, passes):
         scene.cycles.samples = samples
         image = bpy.data.images.new("pass", side, side, float_buffer=True, is_data=True)
         for node in nodes:
             node.image = image
         with bpy.context.temp_override(object=target, active_object=target, selected_objects=[target],
                                        selected_editable_objects=[target]):
-            bpy.ops.object.bake(type=kind, margin=3, margin_type="EXTEND", use_clear=True, **options)
+            bpy.ops.object.bake(type="DIFFUSE", margin=margin, margin_type="EXTEND", use_clear=True, pass_filter=passes)
         pixels = np.empty(side * side * 4, dtype=np.float32)
         image.pixels.foreach_get(pixels)
         bpy.data.images.remove(image)
-        return pixels.reshape(side, side, 4)[..., :3]
+        return fill_gaps(pixels.reshape(side, side, 4))
 
-    colour = pass_of("DIFFUSE", 4, size, pass_filter={"COLOR"}).reshape(-1, 3)
-    # Shadows are soft, so half the size with more samples is cleaner and four times faster.
-    shadow = enlarge(pass_of("AO", SAMPLES, size // 2)[..., 0]).reshape(-1, 1)
-    bpy.data.meshes.remove(target.data)
-
-    linear = colour * gain * (floor + (1 - floor) * shadow)
+    linear = pass_of(4, size, 3, {"COLOR"}).reshape(-1, 3) * gain
     # WebP turns dark areas blocky. A dark image is stored brighter, and the material darkens
     # it again by the same amount.
     lift = float(np.clip(0.95 / max(linear.max(), 1e-3), 1, 8))
     linear = np.clip(linear * lift, 0, 1)
-    encoded = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4, where=linear > 0, out=np.zeros_like(linear)) - 0.055)
+    curve = 1.055 * np.power(linear, 1 / 2.4, where=linear > 0, out=np.zeros_like(linear)) - 0.055
+    colour = stored(name, np.where(linear <= 0.0031308, linear * 12.92, curve), size, 96 if wide else 88)
+
+    lights = lighting.add_lights()
+    channels = []
+    for source, limit in zip(lighting.SOURCES, lighting.RANGES):
+        started = time.perf_counter()
+        with lighting.only(lights, (source,)):
+            light = pass_of(SAMPLES, light_size, 6, {"DIRECT", "INDIRECT"})
+        # Cycles gives light divided by pi, three.js wants it whole.
+        amount = light @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32) * math.pi
+        print(f"[models] {name} {source}: brightest {np.percentile(amount, 99.9):.2f} of {limit}, average {amount.mean():.3f}, "
+              f"{time.perf_counter() - started:.0f} s on {device}")
+        # The square root keeps more steps for the dark end.
+        channels.append(np.sqrt(np.clip(amount / limit, 0, 1)))
+    group = name.removeprefix("lightmap_").removeprefix("colour_")
+    light = stored(f"light_{group}", np.stack(channels, axis=-1).reshape(-1, 3), light_size, 94 if wide else 82)
+    for objects in lights.values():
+        for obj in objects:
+            bpy.data.objects.remove(obj)
+    bpy.data.meshes.remove(target.data)
+    return colour, light, looks, 1 / lift
+
+
+def fill_gaps(pixels):
+    """
+    Spreads the colours into the empty space between islands. Compression and smaller
+    versions of the image would mix black into the edges otherwise.
+    """
+    levels = [(pixels[..., :3] * (pixels[..., 3:] > 0.5), (pixels[..., 3:] > 0.5).astype(np.float32))]
+    while levels[-1][0].shape[0] > 1:
+        colour, share = levels[-1]
+        side = colour.shape[0] // 2
+        total = share.reshape(side, 2, side, 2, 1).sum(axis=(1, 3))
+        mixed = (colour * share).reshape(side, 2, side, 2, 3).sum(axis=(1, 3)) / np.maximum(total, 1e-6)
+        levels.append((mixed, (total > 0).astype(np.float32)))
+    filled = levels[-1][0]
+    for colour, share in reversed(levels[:-1]):
+        filled = np.where(share > 0, colour, filled.repeat(2, axis=0).repeat(2, axis=1))
+    return filled
+
+
+def stored(name, encoded, size, quality):
+    """An image with these values as WebP. The exporter passes it on unchanged."""
     image = bpy.data.images.new(name, size, size)
     pixels = np.ones((size * size, 4), dtype=np.float32)
     pixels[:, :3] = encoded
     image.pixels.foreach_set(pixels.ravel())
+    path = Path(tempfile.mkdtemp()) / f"{name}.webp"
+    image.file_format, image.filepath_raw = "WEBP", str(path)
+    image.save(quality=quality)
+    bpy.data.images.remove(image)
+    image = bpy.data.images.load(str(path))
+    image.name = name
     image.pack()
-    return image, looks, 1 / lift
+    print(f"[models] {name}: {path.stat().st_size / 1024:.0f} KB")
+    return image
 
 
-def enlarge(grey):
-    """Twice the size, blending between neighbours."""
-    side = grey.shape[0]
-    at = (np.arange(side * 2) + 0.5) / 2 - 0.5
-    low = np.clip(np.floor(at).astype(int), 0, side - 1)
-    high = np.minimum(low + 1, side - 1)
-    share = np.clip(at - low, 0, 1).astype(np.float32)
-    rows = grey[low] * (1 - share[:, None]) + grey[high] * share[:, None]
-    return rows[:, low] * (1 - share) + rows[:, high] * share
-
-
-def baked_material(name, image, tint, roughness, metalness):
+def baked_material(name, image, light, tint, roughness, metalness):
     material = bpy.data.materials.new(name)
     shader = principled(material)
     texture = material.node_tree.nodes.new("ShaderNodeTexImage")
@@ -349,13 +394,17 @@ def baked_material(name, image, tint, roughness, metalness):
         sockets["B_Color"].default_value = (tint, tint, tint, 1)
         tree.links.new(texture.outputs["Color"], sockets["A_Color"])
         tree.links.new(next(s for s in mix.outputs if s.identifier == "Result_Color"), shader.inputs["Base Color"])
+    glow = tree.nodes.new("ShaderNodeTexImage")
+    glow.image = light
+    tree.links.new(glow.outputs["Color"], shader.inputs["Emission Color"])
+    shader.inputs["Emission Strength"].default_value = 1
     shader.inputs["Roughness"].default_value = roughness
     shader.inputs["Metallic"].default_value = metalness
     material.use_backface_culling = True
     return material
 
 
-def finish_material(image, tint, look, matte, dynamic, cache):
+def finish_material(image, light, tint, look, matte, dynamic, cache):
     """Matte parts share one material. Metal falls into a satin and a bright one."""
     metalness, roughness = look
     if not dynamic and metalness < 0.5:
@@ -365,7 +414,7 @@ def finish_material(image, tint, look, matte, dynamic, cache):
     else:
         key = ("satin", 0.48, 0.35)
     if key not in cache:
-        cache[key] = baked_material(f"{image.name}_{key[0]}", image, tint, key[1], key[2])
+        cache[key] = baked_material(f"{image.name}_{key[0]}", image, light, tint, key[1], key[2])
     return cache[key]
 
 
@@ -373,7 +422,7 @@ def finish_material(image, tint, look, matte, dynamic, cache):
 
 
 def build_group(settings, parts_elsewhere):
-    image_name, size, distance, floor, gain, matte, names = settings
+    image_name, size, light_size, matte, gain, names = settings
     depsgraph = bpy.context.evaluated_depsgraph_get()
     pieces, by_part, separate = [], {}, []
     for name in names:
@@ -414,14 +463,14 @@ def build_group(settings, parts_elsewhere):
                 pieces.append((chunk, share))
                 by_part.setdefault(name, []).append((chunk, dynamic, False))
 
-    image, looks, tint = bake(pieces, image_name, size, distance, floor, gain)
+    image, light, looks, tint = bake(pieces, image_name, size, light_size, gain)
     cache = {}
     outputs = []
     for name, chunks in by_part.items():
         for obj, dynamic, glow in chunks:
             if not glow:
                 for index, slot in enumerate(obj.data.materials):
-                    obj.data.materials[index] = finish_material(image, tint, looks[slot.name], matte, dynamic, cache)
+                    obj.data.materials[index] = finish_material(image, light, tint, looks[slot.name], matte, dynamic, cache)
                 merge_materials(obj)
             keep_uv(obj, None if glow else "atlas")
         source = find_part(name)
@@ -466,6 +515,9 @@ def main():
         if obj.type == "MESH" and collection_of(obj):
             lighten(obj)
     bpy.context.view_layer.update()
+
+    if CONFIG.get("environment"):
+        write_site_environment(lighting.panorama(), CONFIG["environment"])
 
     outputs, separate = [], []
     for settings in groups:
